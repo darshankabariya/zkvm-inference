@@ -8,7 +8,10 @@ Run: python3 -I model/soundness_b.py [NOTE]            NOTE: default research/so
 
 The counts are the note's section `## 10. The census`: one line `RESULT census` a model at each number of exceptions a
 proof may name, 2^0 to 2^20, from a program that reads the model's description and the repository's crates (the note
-gives its source); each term is taken at its largest over the numbers. The parameters are read from the code:
+gives its source); each term is taken at its largest over the numbers. Since milestone M37 the request is laid out
+block by block: the note's section `## 12. The census at M37's code` holds the same program's lines built against
+that code, which must differ from section 10's in the request's columns alone, and the terms are computed again from
+them. The parameters are read from the code:
 the number of queries (crates/tensor/verify/src/layout.rs), the largest number of exceptions a proof may name
 (crates/tensor/model/src/verify.rs), the largest piece (crates/tensor/model/src/circuit.rs), the small table's width
 (crates/tensor/full/src/small.rs).
@@ -47,6 +50,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 NOTE = os.path.join(ROOT, "research", "soundness-terms-build-b.md")
 CENSUS = "## 10. The census"
+AGAIN = "## 12. The census at M37's code"
 OUTPUT = "### The terms, as this script gives them"
 MODELS = (("gpt2-124m", "GPT-2 124M"), ("gemma-3-270m", "Gemma 3 270M"), ("llama-3.2-1b", "Llama 3.2 1B"))
 
@@ -100,10 +104,12 @@ def section(text, heading):
     return out
 
 
-def census_lines(note):
+def census_lines(note, heading=CENSUS):
     """Every line of the census: {model: {log_e: counts}}, one line at each number of exceptions a proof may name."""
     out = {}
-    for line in section(open(note).read(), CENSUS):
+    with open(note) as f:
+        text = f.read()
+    for line in section(text, heading):
         if line.startswith("RESULT census "):
             kv = dict(x.split("=", 1) for x in line.split()[2:])
             key = os.path.basename(kv["description"]).rsplit(".", 1)[0]
@@ -121,6 +127,19 @@ def census_lines(note):
             if any(int(k.split("_")[1]) > PIECE_MAX for k in c if k.startswith("args_")):
                 sys.exit("soundness_b: the census of %s has a piece above the largest" % key)
     return out
+
+
+def census_again(note, sweep):
+    """The census at M37's code (the note's section AGAIN): the same program, built against the crates of milestone
+    M37, whose lines must be section 10's but for the request's columns (its layout block by block)."""
+    again = census_lines(note, AGAIN)
+    for key, by_e in sweep.items():
+        for e, c in by_e.items():
+            other = [k for k in c if k != "request_columns" and again[key][e].get(k) != c[k]]
+            if other or sorted(again[key][e]) != sorted(c):
+                sys.exit("soundness_b: the census at M37's code differs from section 10's in more than the request's "
+                         "columns: %s at 2^%d exceptions, %s" % (key, e, ", ".join(other) or "its fields"))
+    return again
 
 
 def census(note):
@@ -270,6 +289,13 @@ def report(note):
         rest = max((x for x in t if not x[0].endswith("queries")), key=lambda x: x[2])
         w("%s: the largest is %s, 2^-%.2f; besides the queries, %s, 2^-%.2f." % (name, low[0], -log2(low[2]), rest[0], -log2(rest[2])))
     w("")
+    lay = census_again(note, sweep)
+    again = [worst(lay[key], **OPTIONS[4][1]) for key, _ in MODELS]
+    moved = [(name, x[0]) for (_, name), t, u in zip(MODELS, fixed, again) for x, y in zip(t, u) if x != y]
+    w("The request laid out block by block (milestone M37), its census again (section 12), which differs from section")
+    w("10's in the request's columns alone: %s." % ("each term the same" if not moved
+                                                    else "NOT the same: " + "; ".join("%s, %s" % m for m in moved)))
+    w("")
     w("Counts behind the terms, at 2^%d exceptions:" % MAX_LOG_E)
     w("")
     w("| Count | " + " | ".join(name for _, name in MODELS) + " |")
@@ -280,6 +306,10 @@ def report(note):
     count("of them the small table's", lambda c: "{:,}".format(c["look_small"] + c["side_small"]))
     count("pieces the verifier accepts", lambda c: ", ".join("2^%s" % k.split("_")[1] for k in c if k.startswith("args_")))
     count("request: n, h, columns", lambda c: "%d, %d, %d" % (c["request_log_n"], c["request_h"], c["request_columns"]))
+    since = {key: lay[key][MAX_LOG_E] for key, _ in MODELS}  # the census at M37's code (section 12)
+    w("| request since M37: n, h, columns | %s |" % " | ".join(
+        "%d, %d, %d" % (since[key]["request_log_n"], since[key]["request_h"], since[key]["request_columns"])
+        for key, _ in MODELS))
     count("R: n, h, columns", lambda c: "%d, %d, %d" % (c["r_log_n"], c["r_h"], c["r_columns"]))
     count("claims on the request, most at any piece", lambda c: "{:,}".format(max(v for k, v in c.items() if k.startswith("claims_c_"))))
     count("claims on R, most at any piece", lambda c: "{:,}".format(max(v for k, v in c.items() if k.startswith("claims_r_"))))

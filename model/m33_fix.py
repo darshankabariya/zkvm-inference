@@ -8,8 +8,9 @@ scripts/m33-fix.sh.
     python3 -I model/m33_fix.py LOG      # a log of scripts/m33-fix.sh (out/m33/fix.log)
 
 What it checks, and exits naming what does not hold:
-- the guest programs: before, the one M30's exit test ran (research/runs/M30-general.md); after, the one
-  crates/tensor-model-verifier/program.txt records; Q241's another; the slice's and the block's, those of M15's record
+- the guest programs: before, the one M30's exit test ran (research/runs/M30-general.md); after, the one M33's exit
+  test ran (research/runs/M33-general.md), which crates/tensor-model-verifier/program.txt recorded until milestone M37
+  recorded its own; Q241's another; the slice's and the block's, those of M15's record
   after Q35 and of M17's record, which M33 leaves as they were;
 - GPT-2 124M's request of 16 + 16 tokens at 2^22, three times with each build: each accepted on M19's R with its
   reply and crates/model's outputs, R read from its saved file, no swap-out during it, the three proofs of a build one
@@ -43,7 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 DEFAULT_RECORD = os.path.join(ROOT, "research", "runs", "M33-fix.md")
 M30_EXIT = os.path.join(ROOT, "research", "runs", "M30-general.md")
-PROGRAM_TXT = os.path.join(ROOT, "crates", "tensor-model-verifier", "program.txt")
+M33_EXIT = os.path.join(ROOT, "research", "runs", "M33-general.md")
 
 
 def load(name):
@@ -83,14 +84,9 @@ def parse(paths):
 
 
 def recorded_program():
-    """(bytes, SHA-256, key) of crates/tensor-model-verifier/program.txt."""
-    rec = {}
-    with open(PROGRAM_TXT, encoding="utf-8") as f:
-        for line in f:
-            if line.strip() and not line.startswith("#"):
-                k, v = line.split(" ", 1)
-                rec[k] = v.strip()
-    return int(rec["elf_bytes"]), rec["elf_sha256"], rec["vkey_bytes32"]
+    """(bytes, SHA-256, key) of M33's program: the one its exit test ran (research/runs/M33-general.md), which
+    crates/tensor-model-verifier/program.txt recorded from M33 until M37."""
+    return M19.parse(M33_EXIT)["model_program"][-1]
 
 
 def check_programs(rec):
@@ -99,7 +95,7 @@ def check_programs(rec):
     if key["before"] != M19.parse(M30_EXIT)["model_program"][-1]:
         fail("the guest before is not the program of M30's exit test")
     if key["after"] != recorded_program():
-        fail("the guest after is not the program crates/tensor-model-verifier/program.txt records")
+        fail("the guest after is not the program of M33's exit test (research/runs/M33-general.md)")
     if len(set(key.values())) != 3:
         fail("two of the three builds have one guest program")
     q35 = M15.parse(M15.Q35_RECORD)["program"][-1]
@@ -205,7 +201,7 @@ def report(rec, progs, g, gm, lm, paths):
           "queries (" + ", ".join(os.path.relpath(p, ROOT) for p in paths) + ")")
     (pr, sl, bl) = progs
     print("== 1. the guest programs (measured)")
-    for b, what in (("before", "M30's"), ("after", "M33's, program.txt's"), ("q241", "241 queries, not recorded")):
+    for b, what in (("before", "M30's"), ("after", "M33's, program.txt's until M37"), ("q241", "241 queries, not recorded")):
         p = pr[b]
         print(f"   {b:6s} ({what}): {int(p['bytes']):,d} bytes, SHA-256 {p['sha256'][:8]}…{p['sha256'][-4:]}, key "
               f"{p['vkey'][:10]}…{p['vkey'][-4:]}; SP1's set-up {float(p['setup_s']):.3f} s")

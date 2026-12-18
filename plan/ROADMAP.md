@@ -103,6 +103,9 @@ way to a goal is a projection until a run measures it, and says so.
   recorded with the machine's control and serving measured on the same machine; then, for a mixture-of-experts model,
   its description, its operations in the library and its request of 16 + 16 tokens, as in item 4b, and then its full
   request, as here.
+- *Done on the way:* the request's columns laid out block by block, so that a prover can commit a block's columns
+  before the later blocks exist and need not hold every block on the card at once (milestone M37, 18 Dec 2026; the
+  program recorded again; [`../docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section 18).
 - *Stop rule and cap:* set by the maintainer when the item starts. Its goal includes that of item 10 (Later), of
   which one layer per proof is one way.
 
@@ -743,7 +746,7 @@ not the laptop's, did not fire.
 - *GPU-hours cap:* 0 for stage 2a; 3 for stage 2b, proposed with the estimate of `model/m32_plan.py` (2.30,
   projected) and accepted by the maintainer on 12 Dec 2026. Used: 0, and 1.885 for stage 2b (derived).
 
-### Milestones M0 to M35
+### Milestones M0 to M37
 
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
@@ -788,6 +791,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M34 | GPT-2 124M alone on one rented H200 with M33's program: its full request proved with the card's passes, verified, served on the same machine in 32-bit floats the benchmark's way; the draft release `v0.2.0` names the proof (item 5, build B) | the pull request of branch `h200-gpt2-2026-12-13` | [`M34-h200.md`](../research/runs/M34-h200.md) |
 | M35 | GPT-2 124M's session of five requests on one rented H200 through the inference-proofs benchmark's harness, with M33's program, `tensor card-session`, the replies written in parallel and a build for x86-64-v4; GPT-2 124M served on the same machine in 32-bit floats (stage 4, item a) | the pull request of branch `release-v020-2026-12-15` | [`M35-h200.md`](../research/runs/M35-h200.md) |
 | M36 | The Merkle trees and GPT-2 124M's witness on the card, behind two switches, the tensor proof the same bytes: the checks on one L40S; M35's five requests in a session on one H200 with the switches on, then off, and GPT-2 124M served on that machine in 32-bit floats (stage 4, item a) | the pull request of branch `speed-s5-s7-2026-12-17` | [`M36-h200.md`](../research/runs/M36-h200.md), [`M36-card.md`](../research/runs/M36-card.md) |
+| M37 | The request's columns laid out block by block, the exceptions and the counts last, and RMSNorm's quotient held by form, the program recorded again: on the laptop, GPT-2 124M's exit test, and GPT-2 124M's, Gemma 3 270M's and Llama 3.2 1B's requests of 16 + 16 tokens with M33's build, the quotient's alone and M37's, each verified natively and in SP1's executor; the tamper cases with a column of the wrong part (stage 4, items b and d) | the pull request of branch `guest-block-major-2026-12-18` | [`M37-general.md`](../research/runs/M37-general.md), [`M37-layout.md`](../research/runs/M37-layout.md) |
 | M27 | The witness's cells copied to their columns a run at a time, their memory taken as zeros: the full request proved on one L40S and on one H200, with serving measured on the H200's machine (item 20) | in a private copy | [`M27-card.md`](../research/runs/M27-card.md), [`M27-h200.md`](../research/runs/M27-h200.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers

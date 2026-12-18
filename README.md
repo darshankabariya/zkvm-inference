@@ -64,9 +64,11 @@ are derived.
   would raise each multiple. No proving time holds the commitment of the weights, done once a model:
   from 19 s for GPT-2 124M to 105 s for Llama 3.2 1B on that H200. SP1's key, about 12 s, is in GPT-2 124M's time a
   reply, once a session, and in neither of the other two.
-- **Which program.** GPT-2 124M's proofs (13 and 15 Dec 2026) are of the guest program that `main` records. Gemma 3 270M's and
-  Llama 3.2 1B's (12 Dec 2026) are of the program before it, which drew its challenges another way: they verify at
-  commit `61a87bc`.
+- **Which program.** GPT-2 124M's proofs (13 and 15 Dec 2026) are of the guest program that `main` recorded from 13
+  to 18 Dec 2026: they verify at the tag `v0.2.0`. Since milestone M37 ([record](research/runs/M37-general.md))
+  `main` records another, which lays the request's columns out block by block; no card has proved it yet. Gemma 3
+  270M's and Llama 3.2 1B's (12 Dec 2026) are of the program before the tag's, which drew its challenges another
+  way: they verify at commit `61a87bc`.
 - **Fidelity** is this repository's measure, not the benchmark's: how often the integer model picks the float model's
   top token, over the positions of 20 short prompts. On the benchmark's own fidelity check, as this repository reads
   it, GPT-2 124M's integer replies pass and are rated "Mostly met", not the top rating
@@ -83,7 +85,7 @@ GPT-2 124M's proof of milestone M34 ([record](research/runs/M34-h200.md)), of th
 of the release `v0.2.0`. With Rust, Python 3 and curl, and no GPU, weights or SP1 toolchain:
 
 ```sh
-git clone https://github.com/darshankabariya/zkvm-inference.git && cd zkvm-inference && scripts/verify-release-b.sh
+git clone --branch v0.2.0 https://github.com/darshankabariya/zkvm-inference.git && cd zkvm-inference && scripts/verify-release-b.sh
 # last line: BUILD B'S PROOF VERIFIED, 9 CHANGED CASES REFUSED
 ```
 
@@ -91,7 +93,9 @@ The script downloads the proof, 1,276,795 bytes, and holds it to its SHA-256,
 `492416aac42ec150309a2ee47306c2c95707afb6c44735305910e4758b3ca4c0`. It builds the verifier and verifies the proof
 against the tracked request, the root `R` of the weights that the repository records and GPT-2 124M's description,
 then changes one thing at a time, nine times, and requires each copy to be refused for its reason. A proof verifies
-only against the program that made it: once `main` moves on, run it at the tag `v0.2.0`.
+only against the program that made it, so the command takes the tag `v0.2.0`: since milestone M37
+([record](research/runs/M37-general.md)) `main` records another program, whose verifier refuses this proof as
+another program's.
 
 The first design's two proofs, of GPT-2 124M and Gemma 3 270M, are the assets of the release `v0.1.0`, and they
 verify at its tag: `git checkout v0.1.0 && scripts/verify-release.sh`

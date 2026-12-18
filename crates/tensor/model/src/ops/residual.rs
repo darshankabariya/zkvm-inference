@@ -12,7 +12,7 @@ use tensor_full::block::{self as fb, qrow, resid, ROW};
 use super::{cat, of, own, Cx, Stream};
 use crate::circuit::*;
 use crate::gpt2::bd;
-use crate::kinds::{post, rms, strow, Kind};
+use crate::kinds::{g, post, rms, strow, Kind};
 use crate::rotary::{rd, Rx};
 
 pub fn cols(cx: &mut Cx, d: &mut [usize], dd: usize) {
@@ -81,7 +81,7 @@ pub fn r_domain(cx: &mut Rx, l: usize, de: usize, dr: usize, dq: usize, py: usiz
     cx.add(rd::NAMES[de], el, 6, Kind::PostResid, i, inside);
     let mut i = own(&cr, lt);
     i.extend([Src::C(ce[post::DSQ], cat(halves(dl), span(0, lt))), Src::W(eps, Vec::new())]);
-    cx.add(rd::NAMES[dr], lt, 3, Kind::StatRow { n: cx.s.d as u64 }, i, Vec::new());
+    cx.add(rd::NAMES[dr], lt, 3, Kind::StatRow { n: cx.s.d as u64, q2: rms::q2_bits(g::RN_MAX) }, i, Vec::new());
 }
 
 /// The residual stream after block `l`'s addition `de`: its value plus the residual's bound, in two cells.

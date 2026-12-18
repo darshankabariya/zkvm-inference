@@ -72,6 +72,8 @@ With SP1's query term: Q x 2^-99.12 (2^-100.25 + 2^-100), plus SP1's other round
 The same terms for the program before M33 (M30's, which M32's proofs are of): the largest 2^-84.25
 (research/soundness-terms-build-b.md, section 4).
 The census made again at M33's commit (section 6): 63 lines, each equal to the note's.
+The census at M37's code, the request laid out block by block (the terms note, section 12), which differs from
+the note's in the request's columns alone: each term above the same.
 ```
 
 How to read it:
@@ -274,3 +276,18 @@ each held; what was done:
 | 15 | Two sentences about SP1 claim what was not examined | nothing here supports a sentence on SP1's audits | "SP1's audits were not examined here" (here and in `SECURITY.md`); "is meant to show" |
 | 16 | The models' licence sentence is missing | it was, here and in the terms note | added to both |
 | 17 | D-026's "reopen if" misses triggers | it did | a change to the statement, to SP1's version and to the request's size or to what the verifier accepts added |
+
+## 8. The request laid out block by block (milestone M37)
+
+Since milestone M37 (18 Dec 2026; `docs/07-stage4-build-b.md`, section 18) the program recorded on `main` lays the
+request's columns out block by block and holds RMSNorm's quotient by form; M34's proof, and the release `v0.2.0`, are
+of M33's program, for which the bound of section 1 was derived. Computed again for M37's code (derived): the census of
+the terms note, made again against M37's crates (`research/soundness-terms-build-b.md`, section 12), differs from it
+in the request's columns alone, 222, 353 and 860 columns of 2^24 for GPT-2 124M, Gemma 3 270M and Llama 3.2 1B where
+it gave 211, 335 or 336, and 847 or 848; n and h, the only figures of the request's layout the terms read, are the
+same at each number of exceptions, and so is each term of section 1 (the last line of its output). The parameters
+the script reads from the code (the queries, the proofs of work, the draws, the rate) are M33's in M37's code.
+
+No security claim is made here. The bound of section 1 is stated for M33's program (D-026); whether it is stated for
+M37's is the maintainer's to decide. Build B's stated soundness level is this conjectured bound: its basis is
+heuristic, and no written argument yet covers its protocol as composed.

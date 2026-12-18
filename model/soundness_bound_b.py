@@ -189,6 +189,10 @@ def report(note, draft):
     again = census_at_m33(draft)
     w("The census made again at M33's commit (section 6): %d lines, %s." % (
         len(again), "each equal to the note's" if again and sorted(again) == sorted(held_lines) else "NOT the note's"))
+    laid = S.census_again(note, sweep)
+    same = [S.worst(laid[key], **kw) for key, _ in MODELS] == table
+    w("The census at M37's code, the request laid out block by block (the terms note, section 12), which differs from")
+    w("the note's in the request's columns alone: %s." % ("each term above the same" if same else "NOT the same terms"))
     ok = min(smallest) >= 100 and max(others) < min(queries) and again and sorted(again) == sorted(held_lines)
     return "\n".join(lines) + "\n", ok
 

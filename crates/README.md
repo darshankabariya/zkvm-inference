@@ -910,7 +910,7 @@ The command `tensor` gained six subcommands:
 
 | Command | What it does |
 |---|---|
-| `tensor model-sizes` | GPT-2 laid out at 2 to 1,024 positions, half of them the reply, without a witness: the domains, the lookups, the arguments at pieces of 2^24, 2^26 and 2^28, the request's and `R`'s elements |
+| `tensor model-sizes` | GPT-2 laid out at 2 to 1,024 positions, half of them the reply, without a witness: the domains, the lookups, the arguments at pieces of 2^24, 2^26 and 2^28, the request's and `R`'s elements; since M37 the request's columns' height and parts, at 2^`LOG_E` exceptions where `LOG_E` is set (one row otherwise) |
 | `tensor model-root WEIGHTS` | checks the weights file with `model` and prints `R`; until M28 it laid every array out in memory. Since M28 it checks the file against the model's description (the file the variable `DESCRIPTION` names, GPT-2 124M's by default), commits `R` by streaming from the file mapped into memory, never holding the weights' values or their codeword whole, and saves it beside the file (`WEIGHTS.r`, the tree without its leaves, about 1 GiB at any size), where the requests read it |
 | `tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE]` | runs `model`'s forward pass on the request's prompt and reply, makes the witness, checks its residual stream and logits against `model`'s and its reply against the request file's, commits `R`, proves with arguments of at most 2^PIECE lookups, writes the proof and the claim, verifies natively, prints the time of each phase and the peak memory. Since M19, with a folder `STORE`, the request's cells and the products' outputs are held in files there mapped into memory; since M28 `R` is read from its saved file where there is one (`R_from=saved`), and made in memory otherwise |
 | `tensor model-program` | the whole model's guest program: its size, SHA-256 and verifying key |
@@ -1082,9 +1082,10 @@ for its reason), `tests/claim.rs` (the claim's bytes, GPT-2 124M's description a
 specification's `id` against `tensor/model`, a dependency of the tests only), `tests/record.rs` (the tracked program,
 request and `R` against the records), `tests/command.rs` (exit codes) and `tests/real.rs` (with `-- --ignored` where
 M27's proof is: this checkout's program refuses it as another program's, and M27's program, rebuilt from its record,
-opens it). `scripts/verify-release-b.sh` verifies M34's proof, of the program recorded on `main` since 13 Dec 2026, as
-a stranger would, with GPT-2 124M's description and nine changed cases; M27's proof it verifies at commit `a7ec9be`,
-where M27's program is recorded, with that commit's script. **No security claim.**
+opens it). `scripts/verify-release-b.sh` verifies M34's proof, of the program recorded on `main` from 13 to 18 Dec
+2026, as a stranger would, with GPT-2 124M's description and nine changed cases, at the tag `v0.2.0`: since milestone
+M37 `main` records another program, whose verifier refuses that proof as another program's. M27's proof it verifies
+at commit `a7ec9be`, where M27's program is recorded, with that commit's script. **No security claim.**
 
 ## One prover for many models (milestone M28)
 
@@ -1226,3 +1227,34 @@ another permutation); `tensor-card/tests/witness.rs` (every cell and output of e
 synthetic models and GPT-2 124M at 16 + 16 tokens, and at 512 + 512 with `--ignored`; a wrong reply);
 `tensor-card/tests/engine.rs` (two more ways of the engine, the CPU prover's proof word for word);
 `tensor-host/tests/trees.rs` (SP1's permutation by the table, the host's build). **No security claim.**
+
+## The request laid out block by block, RMSNorm's quotient held by form (milestone M37)
+
+Milestone M37 records the whole request's guest program again with two changes (`docs/07-stage4-build-b.md`,
+sections 1 and 18; the records `research/runs/M37-general.md` and `M37-layout.md`). The request's columns are laid
+out block by block: the request's segments, in the order the circuit makes them, fall into parts (the embedding's,
+one a block of the model, the head's, and last the exceptions and the five counts of the tables' rows), each part's
+segments longest first, and each part from a column boundary of 2^24 cells. A block's columns are then its own: a
+prover can commit them before the later blocks exist. And RMSNorm's quotient is held below its own residual's bound
+squared in each form of the rotated template. `R`'s layout, every relation, every challenge and every step of the
+transcript are as they were; the request's commitment `C` is another, its vector laid out otherwise.
+
+| Where | What M37 added or changed |
+|---|---|
+| `tensor/model/src/layout.rs` | `request`: the request's layout from its segments and its parts; the height 2^24, or the request's cells where fewer; `n` from the columns the parts take; `part_columns`, the columns of each part |
+| `tensor/model/src/circuit.rs`, `ops/mod.rs`, `gpt2.rs`, `rotary.rs` | `Circuit::parts`, the first segment of each part, marked by the builder (`B::part`) before the embedding, each block, the head and the tables' exceptions and counts; `request_layout` through `layout::request` |
+| `tensor/model/src/kinds.rs`, `ops/rmsnorm.rs`, `ops/residual.rs` | `rms::q2_bits` and `rms::q2_w`: the quotient's top cell takes `bits - 48` bits, 48 in Llama 3's form and 52 in Gemma 3's; `NormRow` and `StatRow` carry the quotient's bits |
+| `tensor/model/src/gpt2.rs` | `in_range`: the width below 2^13, where LayerNorm's quotient of 51 bits is the integers' |
+| `tensor/model-prove/src/prover.rs` | `prove_laid`: a request proved with a layout given, which the tamper case of a column of the wrong part uses; `prove_with` gives it `request_layout` |
+| `tensor/model-prove/src/tamper.rs` | "RMSNorm's second quotient", one case a form of the rotated template; "wrong part", block 0's first segment and the next part's first trading places in the layout: 54, 60 and 58 cases |
+| `tensor/model-prove/src/ops/rmsnorm.rs`, `ops/residual.rs`, `ops/head.rs`, `rotary.rs`, `tensor-card` | the witness and the card's relations with the quotient's bits; the card's engine takes the layout the prover gives it |
+| `tensor-host` | `model-sizes` prints the request's height, its parts and the description's SHA-256, at 2^`LOG_E` exceptions where `LOG_E` is set |
+| `tensor-model-verifier` | `program.txt` records the new program; `tests/record.rs` holds it to M37's exit test |
+
+Tests: `tensor/model`'s unit tests (the layout's rule on made-up segments; each model's columns and parts, and GPT-2
+124M's statement digest for digest but the request's layout, which a test fixes by its columns);
+`tensor/model-prove/tests/second_quotient.rs` (RMSNorm's row at a width of 4,096);
+`tensor/model-prove/tests/model.rs`, `gemma3.rs` and `llama3.rs` (54, 60 and 58 cases natively);
+`tensor-host/tests/model.rs`, `gemma3.rs` and `llama3.rs` (the same in the guest); `tensor-card/tests/engine.rs` (the
+card's passes, the host's build, give the CPU prover's proof word for word). A refused case shows that this change
+was refused, and nothing about changes that were not tried. **No security claim.**

@@ -73,6 +73,9 @@ pub const KINDS: [(&str, &[&str]); 11] = [
 #[derive(Default)]
 pub struct B {
     pub segs: Vec<SegSpec>,
+    /// The first segment of each part of the request's commitment ([`crate::layout`], milestone M37), marked by
+    /// [`B::part`] as the template makes its columns.
+    pub parts: Vec<usize>,
     pub wsegs: Vec<SegSpec>,
     pub ccols: Vec<Col>,
     pub wcols: Vec<Col>,
@@ -90,6 +93,11 @@ fn cut(cap: Option<u32>, n: u32, sides: &[Side], seg: impl FnMut(u32) -> usize) 
 }
 
 impl B {
+    /// A part of the request's commitment begins with the next segment made: the embedding's, each block's, the
+    /// head's, the tables' ([`crate::layout`]).
+    pub fn part(&mut self) {
+        self.parts.push(self.segs.len());
+    }
     pub fn ccol(&mut self, name: &'static str, n: u32, sides: &[Side]) -> usize {
         let segs = &mut self.segs;
         let boxes = cut(self.cap, n, sides, |log| {

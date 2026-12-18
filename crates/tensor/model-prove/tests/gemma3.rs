@@ -224,7 +224,7 @@ fn every_tamper_case_is_refused_for_its_reason() {
     for m in ["embedding", "rmsnorm", "linear", "rotation", "attention", "gated", "residual", "head"] {
         assert!(names.iter().any(|n| tamper::module_of(n) == m), "{m}: no case");
     }
-    assert_eq!(names.len(), 58, "every case is made on gemma3-synth-b: {names:?}");
+    assert_eq!(names.len(), 60, "every case is made on gemma3-synth-b: {names:?}");
 }
 
 /// Gemma 3 270M's request of 16 + 16 tokens (`tests/requests/gemma3-16x16.txt`), with the stand-in permutation:

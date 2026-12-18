@@ -5,6 +5,39 @@ all, milestone by milestone.
 
 ## Not released
 
+- **The request laid out block by block; the program recorded again** (milestone M37, 18 Dec 2026;
+  `research/runs/M37-general.md`, `research/runs/M37-layout.md`, `docs/07-stage4-build-b.md`, section 18). The
+  request's columns are laid out a part at a time: the embedding's, one part a block of the model, the head's, and
+  last the exceptions and the counts of the tables' rows, each part from a column boundary
+  (`crates/tensor/model/src/layout.rs`). A block's columns are then its own: a prover can commit them before the
+  later blocks exist, so it may hold some blocks on the card and make the others again, with the same proof; today's
+  prover still holds them all. At 512 + 512 tokens the request takes 222 columns of 2^24 cells for GPT-2 124M (211
+  before), 353 for Gemma 3 270M (335), 860 for Llama 3.2 1B (847) and 2,446 for Llama 3.1 8B (2,440), n unchanged
+  (derived). On GPT-2 124M's full request the guest's gas rose by 783,798 PGU, 0.33 %, where 588,518 were projected
+  (measured in SP1's executor, not a proving time), and the CPU prover took 2,087.8 s where M33's run took 2,037.4 s
+  (one run each, days apart); on its request of 16 + 16 tokens, whose 15 parts take 15 columns where its cells took
+  4, the gas rose by 0.98 %, and the CPU prover took 75.718 s where M33's build took 49.187 s (medians of three).
+  `R`, every relation and the transcript's steps are as they were; GPT-2 124M's statement is the one before, digest
+  for digest, but the request's layout. A tamper case of each template, a column of the wrong part: 54 cases of
+  GPT-2's template, 60 of Gemma 3's form and 58 of Llama 3's, refused natively and in the guest; a refused case
+  shows that this change was refused, and nothing about changes that were not tried. The program is recorded again
+  with RMSNorm's change below (1,622,640 bytes, SHA-256 `c3bb3e47…2325`): the verifier of `main` refuses M34's
+  proof, the asset of `v0.2.0`, as another program's, and the proof verifies at the tag with the tag's script. New:
+  `scripts/m37-layout.sh`, `model/m37_layout.py`.
+- **RMSNorm's quotient held by form** (18 Dec 2026; `model/norm_ranges.py`, `docs/07-stage4-build-b.md`, section
+  1). In RMSNorm's row of the rotated template, `n q2 + rem2 = ss` is a relation in the field, with the quotient
+  held below 2^52 and the remainder from 0 to `n - 1`; it is the relation of the integers only where `n 2^52 <= p`,
+  up to a width of 4,095 (derived, `model/norm_ranges.py`). Llama 3's form took a width of 4,096, Llama 3.1 8B's:
+  at that width a row whose sum of squares is at most 2^32 - 2 had a second quotient, `(ss + p) div n`, that met
+  every check of the row (measured, `crates/tensor/model-prove/tests/second_quotient.rs`, on the code before the
+  change). The quotient is now held below 2^48 in Llama 3's form, its residual's bound squared, exact to a width of
+  65,535; Gemma 3's form keeps 52 bits. GPT-2's template, whose LayerNorm quotient of 51 bits is exact to a width of
+  8,191, now takes a width below 2^13 (it took 2^16). GPT-2 124M (768), Gemma 3 270M (640) and Llama 3.2 1B
+  (2,048) are within the conditions before and after, and GPT-2 124M's statement is the one before, digest for
+  digest. A tamper case of each form, "RMSNorm's second quotient", is refused natively and in the guest (with
+  milestone M37's case, 60 cases of Gemma 3's form and 58 of Llama 3's); a refused case shows that this change was
+  refused, and nothing about changes that were not tried. The change is in the guest's code: the program is
+  recorded again with M37's layout (above). The program `v0.2.0` marks is of the code before it.
 - **The trees and the witness on the card** (milestone M36, 17 Dec 2026; `research/runs/M36-h200.md`,
   `research/runs/M36-card.md`, `docs/07-stage4-build-b.md`, section 17). Two switches of the commands that prove on a
   card, off unless they are set: `CARD_TREES=card` makes the Merkle trees with SP1's permutation on the card, for

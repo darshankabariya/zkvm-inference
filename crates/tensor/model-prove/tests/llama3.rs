@@ -234,7 +234,7 @@ fn every_tamper_case_is_refused_for_its_reason() {
     for gemma in ["query norm", "window", "post norm"] {
         assert!(!names.contains(&gemma), "{gemma}: a case of Gemma 3's alone");
     }
-    assert_eq!(names.len(), 56, "every case is made on llama3-synth-b: {names:?}");
+    assert_eq!(names.len(), 58, "every case is made on llama3-synth-b: {names:?}");
 }
 
 /// The tamper cases with `R` read from the mapped weights file are those with `R` laid out, word for word: the one

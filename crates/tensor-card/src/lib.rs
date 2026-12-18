@@ -38,7 +38,8 @@ extern "C" {
 /// A kind of domain as `include/card/relations.cuh` numbers it (`card::Kind`, `CardKind`): its number, its bits
 /// and three parameters. GPT-2's kinds are 0 to 13; those of the rotated decoders (milestone M29, Gemma 3's
 /// integers) 14 to 21, three of which take a parameter since Llama 3's form (milestone M30): the bound of the
-/// residual the embedding and RMSNorm read (`a`), and the offset of the rotation's input (`c`).
+/// residual the embedding and RMSNorm read (`a`), and the offset of the rotation's input (`c`); RMSNorm's rows also
+/// the bits their quotient is held to (`b`, `tensor_model::kinds::rms::q2_bits`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CardKind {
@@ -67,8 +68,8 @@ pub fn card_kind(k: &Kind) -> CardKind {
         Kind::Embed => ck(12, 0, 0, 0),
         Kind::Logits => ck(13, 0, 0, 0),
         Kind::GEmbed { res } => ck(14, 0, res, 0),
-        Kind::NormRow { n, bits } => ck(15, bits, n, 0),
-        Kind::StatRow { n } => ck(16, 0, n, 0),
+        Kind::NormRow { n, bits, q2 } => ck(15, bits, n, q2 as u64),
+        Kind::StatRow { n, q2 } => ck(16, 0, n, q2 as u64),
         Kind::NormEl { bits, res } => ck(17, bits, res, 0),
         Kind::QkPre => ck(18, 0, 0, 0),
         Kind::Rot { bound, local, window, offset } => {

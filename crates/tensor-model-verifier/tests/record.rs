@@ -1,7 +1,8 @@
 //! The tracked files against the records: the program file of `programs/` is the one `program.txt` records and
-//! the one milestone M33's exit test ran (`research/runs/M33-general.md`), one program for every model of its two
-//! templates, the rotated one in Gemma 3's and Llama 3's forms, with the challenges and the proofs of work of M33;
-//! that run's, milestone M30's, milestone M29's and milestone M28's `R` of GPT-2 124M's weights, made by streaming,
+//! the one milestone M37's exit test ran (`research/runs/M37-general.md`), one program for every model of its two
+//! templates, the rotated one in Gemma 3's and Llama 3's forms, with the challenges and the proofs of work of M33 and
+//! the request laid out block by block (M37);
+//! that run's, milestone M33's, milestone M30's, milestone M29's and milestone M28's `R` of GPT-2 124M's weights, made by streaming,
 //! are the `R` of milestone M27's run (`research/runs/M27-h200.md`), which made the proof this verifier was first run
 //! on; and the claim this
 //! verifier expects for the tracked request is the claim of that run. No proof is needed. The request files are
@@ -50,20 +51,23 @@ fn the_tracked_program_file_is_the_recorded_program() {
 }
 
 #[test]
-fn the_recorded_program_is_the_one_m33s_exit_test_ran() {
+fn the_recorded_program_is_the_one_m37s_exit_test_ran() {
     let program = Program::recorded();
-    let m33 = |name: &str| recorded_in("research/runs/M33-general.md", "model_program", name);
-    assert_eq!(m33("bytes"), program.elf_bytes.to_string());
-    assert_eq!(m33("sha256"), program.elf_sha256);
-    assert_eq!(m33("vkey"), program.vkey_bytes32);
+    let m37 = |name: &str| recorded_in("research/runs/M37-general.md", "model_program", name);
+    assert_eq!(m37("bytes"), program.elf_bytes.to_string());
+    assert_eq!(m37("sha256"), program.elf_sha256);
+    assert_eq!(m37("vkey"), program.vkey_bytes32);
     assert_eq!((program.sp1.as_str(), program.circuit.as_str()), ("6.10.0", "v6.1.0"));
-    // M30's, M29's, M28's and M27's runs ran other programs: those this file recorded before M33, M30, M29 and M28.
+    // M33's, M30's, M29's, M28's and M27's runs ran other programs: those this file recorded before M37, M33, M30,
+    // M29 and M28. M33's is the one M34 proved and the release v0.2.0 names.
+    let m33 = recorded_in("research/runs/M33-general.md", "model_program", "vkey");
     let m30 = recorded_in("research/runs/M30-general.md", "model_program", "vkey");
     let m29 = recorded_in("research/runs/M29-general.md", "model_program", "vkey");
     let m28 = recorded_in("research/runs/M28-general.md", "model_program", "vkey");
-    for (name, earlier) in [("M30", &m30), ("M29", &m29), ("M28", &m28)] {
+    for (name, earlier) in [("M33", &m33), ("M30", &m30), ("M29", &m29), ("M28", &m28)] {
         assert_ne!(earlier, &program.vkey_bytes32, "{name}");
     }
+    assert_ne!(m33, m30);
     assert_ne!(m30, m29);
     assert_ne!(m29, m28);
     assert_ne!(recorded("model_program", "vkey"), program.vkey_bytes32);
@@ -78,6 +82,7 @@ fn r_by_streaming_is_m27s_r() {
         "research/runs/M29-general.md",
         "research/runs/M30-general.md",
         "research/runs/M33-general.md",
+        "research/runs/M37-general.md",
     ] {
         let run = |name: &str| recorded_in(path, "model_root", name);
         assert_eq!(run("R"), recorded("model_root", "R"), "{path}");

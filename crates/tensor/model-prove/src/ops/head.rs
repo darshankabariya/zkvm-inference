@@ -111,7 +111,7 @@ pub(crate) fn r_head_part(w: &mut Wr, tm: &RModel, rw: &RW, x: &[i64], reply: &[
         }
     }
     ys.push((tm.at.ysh, ysh));
-    let (act, shifts) = norm(w, tm.at.hrows, tm.at.fln, d, dl, s.bits_d(), &xs, &ww.nf.g, ww.nf.eps, ww.head_k);
+    let (act, shifts) = norm(w, tm.at.hrows, tm.at.fln, d, dl, s.bits_d(), &xs, s.res_max(), &ww.nf.g, ww.nf.eps, ww.head_k);
     let y = linear(ww.head_w, v, d, &act);
     ys.push((tm.at.head, y_seg(&y, v, vl, rn)));
     let (out, tops) = logits_rows(w, tm.at.logits, v, vl, rn, &y, &ww.head_m, ww.head_k, &shifts, reply)?;

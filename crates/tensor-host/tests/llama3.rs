@@ -22,8 +22,9 @@ use tensor_model_prove::tamper::{claim_of, honest, llama_cases};
 use tensor_model_prove::witness::RData;
 use tensor_verify::verifier::Stage;
 
-/// The cases made on llama3-synth-b: those of the proof, of the claim, of the description, and of the witness.
-const CASES: usize = 56;
+/// The cases made on llama3-synth-b: those of the proof, of the claim, of the description, of the witness, and
+/// since M37 a column of the wrong part.
+const CASES: usize = 58;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_llama3_request_is_accepted_and_each_case_refused_for_its_reason() {

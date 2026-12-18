@@ -539,11 +539,13 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
     rcom: &Com,
     params: &Params,
 ) -> Vec<(&'static str, Duration)> {
-    prove_circuit_with(cx, circ, pubs, cr, wr, y, csrc, com, rsrc, rcom, params, &mut Cpu).0
+    prove_circuit_with(cx, circ, pubs, cr, wr, y, csrc, com, rsrc, rcom, &circ.request_layout(), params, &mut Cpu).0
 }
 
-/// [`prove_circuit`] with the passes of an engine (milestone M20): the CPU's ([`Cpu`]) or a card's. Returns the
-/// wall time of each phase, and of each of [`PARTS`] (milestone M22).
+/// [`prove_circuit`] with the passes of an engine (milestone M20): the CPU's ([`Cpu`]) or a card's, and the layout
+/// `lay_c` the request's vector `csrc` was laid out by (milestone M37: the statement's,
+/// [`Circuit::request_layout`], but in a tamper case). Returns the wall time of each phase, and of each of
+/// [`PARTS`] (milestone M22).
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
     cx: &mut Ctx<P>,
@@ -556,6 +558,7 @@ pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
     com: &Com,
     rsrc: &impl Columns,
     rcom: &Com,
+    lay_c: &Layout<usize>,
     params: &Params,
     eng: &mut E,
 ) -> (Vec<(&'static str, Duration)>, Vec<(&'static str, Duration)>) {
@@ -722,8 +725,8 @@ pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
 
     // 5. The batching: the tables' claims after the domains' and the products'.
     claims.sides(circ, &points[sides_arg], &sides);
-    let (lay_c, lay_r) = (circ.request_layout(), circ.weights_layout());
-    let (cp, rp) = (places(&lay_c, circ.segs.len()), places(&lay_r, circ.wsegs.len()));
+    let lay_r = circ.weights_layout();
+    let (cp, rp) = (places(lay_c, circ.segs.len()), places(&lay_r, circ.wsegs.len()));
     let (claims_c, claims_r) = claims.placed(&cp, &rp);
     drop(claims);
     cx.w.mark("batch");
@@ -785,10 +788,24 @@ pub fn prove<P: Perm16 + Default + Sync>(p: &Prepared<impl Statement>, rd: &RDat
 
 /// [`prove`] with the passes of an engine (milestone M20): the CPU's ([`Cpu`]) or a card's.
 pub fn prove_with<P: Perm16 + Default + Sync, E: Engine>(p: &Prepared<impl Statement>, rd: &RData, rcom: &Com, r: &Digest, params: &Params, eng: &mut E) -> Proof {
+    prove_laid::<P, E>(p, rd, rcom, r, params, eng, &p.tm.circuit().request_layout())
+}
+
+/// [`prove_with`] with the request's cells laid out by `lay`: the statement's layout
+/// ([`Circuit::request_layout`], block by block since milestone M37), but in the tamper case of a column of the
+/// wrong part ([`crate::tamper`]).
+pub fn prove_laid<P: Perm16 + Default + Sync, E: Engine>(
+    p: &Prepared<impl Statement>,
+    rd: &RData,
+    rcom: &Com,
+    r: &Digest,
+    params: &Params,
+    eng: &mut E,
+    lay: &Layout<usize>,
+) -> Proof {
     let clock = Instant::now();
     let circ = p.tm.circuit();
-    let lay = circ.request_layout();
-    let csrc = Segments::new(&p.cells, &lay);
+    let csrc = Segments::new(&p.cells, lay);
     let com = eng.commit::<P>(Which::Request, &csrc);
     csrc.release();
     let c = com.root();
@@ -814,11 +831,11 @@ pub fn prove_with<P: Perm16 + Default + Sync, E: Engine>(p: &Prepared<impl State
     let (phases, parts) = match &rd.file {
         None => {
             let rsrc = Whole { v: &rd.laid.vec, h: lay_r.h, cols: lay_r.cols };
-            prove_circuit_with(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, &rsrc, rcom, params, eng)
+            prove_circuit_with(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, &rsrc, rcom, lay, params, eng)
         }
         Some(f) => {
             assert_eq!((f.h(), f.cols()), (lay_r.h, lay_r.cols), "R's layout is the statement's");
-            prove_circuit_with(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, f, rcom, params, eng)
+            prove_circuit_with(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, f, rcom, lay, params, eng)
         }
     };
     times.extend(phases);

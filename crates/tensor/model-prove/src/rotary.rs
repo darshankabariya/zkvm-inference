@@ -509,7 +509,7 @@ fn block(w: &mut Wr, tm: &RModel, rw: &RW, l: usize, xs: &[i64], ys: &mut Outs) 
     let r1 = (s.heads + 2 * s.kv_heads) * s.dh;
 
     // 1, 2. RMSNorm 1 and Quantise.
-    let (a1, s1) = norm(w, dm[rd::N1R], dm[rd::N1], d, dl, s.bits_d(), xs, layer.n1.g, layer.n1.eps, layer.attn_k);
+    let (a1, s1) = norm(w, dm[rd::N1R], dm[rd::N1], d, dl, s.bits_d(), xs, s.res_max(), layer.n1.g, layer.n1.eps, layer.attn_k);
 
     // 3, 4. Product 1: the queries and keys requantised, clamped (Gemma 3: normalised) and rotated; the values.
     let y = linear(layer.attn_w, r1, d, &a1);
@@ -533,7 +533,7 @@ fn block(w: &mut Wr, tm: &RModel, rw: &RW, l: usize, xs: &[i64], ys: &mut Outs) 
     };
 
     // 4.9, steps 1 to 5. The norm before the MLP and Quantise, product 5, the gated MLP and Quantise.
-    let (a3, s3) = norm(w, dm[rd::N3R], dm[rd::N3], d, dl, s.bits_d(), &x1, layer.pre_mlp.g, layer.pre_mlp.eps, layer.fc_k);
+    let (a3, s3) = norm(w, dm[rd::N3R], dm[rd::N3], d, dl, s.bits_d(), &x1, s.res_max(), layer.pre_mlp.g, layer.pre_mlp.eps, layer.fc_k);
     let y = linear(layer.fc_w, 2 * f, d, &a3);
     let (a_mlp, s_mlp) = gated(w, tm, rw, l, &y, &s3, ys);
 

@@ -351,6 +351,9 @@ pub const PIECE_MAX: u32 = 28;
 /// A statement.
 pub struct Circuit<K> {
     pub segs: Vec<SegSpec>,
+    /// The first segment of each part of the request's commitment, in the order made ([`crate::layout`], milestone
+    /// M37): the embedding's, each block's, the head's, the exceptions' and the counts'.
+    pub parts: Vec<usize>,
     pub wsegs: Vec<SegSpec>,
     pub ccols: Vec<Col>,
     pub wcols: Vec<Col>,
@@ -516,8 +519,9 @@ pub fn held_home(args: &[Arg], shapes: &[Shape]) -> Vec<Vec<bool>> {
 }
 
 impl<K: Relations> Circuit<K> {
+    /// The request's layout, block by block ([`crate::layout::request`], milestone M37).
     pub fn request_layout(&self) -> Layout<usize> {
-        Layout::new(self.segs.iter().enumerate().map(|(i, s)| (i, s.log)).collect())
+        crate::layout::request(&self.segs, &self.parts)
     }
 
     pub fn weights_layout(&self) -> Layout<usize> {

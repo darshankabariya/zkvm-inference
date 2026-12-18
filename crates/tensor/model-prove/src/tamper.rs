@@ -3,12 +3,14 @@
 //! the guest's panic names it: crates/tensor-model-guest reaches the verifier through its links `model`,
 //! `full` and `verify`).
 //!
-//! Four kinds. The first changes one word of an honest proof. The second changes the claim and leaves the
+//! Five kinds. The first changes one word of an honest proof. The second changes the claim and leaves the
 //! proof as it is. The third gives the verifier another model's description (M28), the claim and the proof
 //! as they are. The fourth changes the witness and lets the prover, its own checks off, make a proof of it:
 //! the change is made once, and everything an honest prover derives from what is committed (the counts of
 //! uses of the tables' rows, [`crate::witness::recount`]) follows it, so that the change is the only thing
-//! wrong. A witness's change is undone after its proof, so that the cases share one witness.
+//! wrong. A witness's change is undone after its proof, so that the cases share one witness. The fifth (M37)
+//! keeps the witness and lays the request's cells out otherwise than the statement does: a column of the wrong
+//! part ([`wrong_part`]).
 //!
 //! The cases of the proof, the claim and the description are made the same way for every template ([`common`]);
 //! those of a witness's change are each template's own: GPT-2's ([`cases`], [`MODULES`]) and the rotated
@@ -24,7 +26,7 @@ use tensor_full::circuit::Table;
 use tensor_full::small::{shift_row, split};
 use tensor_model::claim::{Claim, Request};
 use tensor_model::gpt2::bd;
-use tensor_model::kinds::{emb, gated as gk, logits, nel, post, qk as qkk, rot as rk};
+use tensor_model::kinds::{emb, gated as gk, logits, nel, nrow, post, qk as qkk, rms, rot as rk};
 use tensor_model::rotary::{rd as rbd, rp as rprod, Model as RModel};
 use tensor_model::verify::{
     digest_bytes, BALANCE_MSG, CUT_MSG, CUT_ROUND_MSG, DENOMINATOR_MSG, GKR_LAYER_MSG, GKR_ROUND_MSG, GRIND_LOOKUPS_MSG, LEAF_MSG, ONE_MSG,
@@ -35,10 +37,12 @@ use tensor_verify::field::{Gl, G};
 use tensor_verify::reader::{AFTER, ENDS_EARLY};
 use tensor_verify::sponge::Perm16;
 use tensor_model::opening::{GRIND_REQUEST_MSG, GRIND_WEIGHTS_MSG};
+use tensor_verify::layout::Layout;
 use tensor_verify::verifier::{REQUEST_MSGS, WEIGHTS_MSGS};
 
 use crate::commit::Com;
-use crate::prover::{prove, Params, Proof, Tables};
+use crate::engine::Cpu;
+use crate::prover::{prove, prove_laid, Params, Proof, Tables};
 use crate::rotary::RW;
 use crate::witness::{recount, Prepared, RData, Statement};
 
@@ -74,11 +78,12 @@ pub const MODULES: [(&str, &str); 16] = [
 
 /// The module of each case of a witness's change of the rotated decoders (milestone M29), as [`MODULES`] for
 /// GPT-2's: a name of both lists is of the same module in both.
-pub const ROTARY_MODULES: [(&str, &str); 21] = [
+pub const ROTARY_MODULES: [(&str, &str); 22] = [
     ("embedding", "embedding"),
     ("token's multiplier", "embedding"),
     ("RMSNorm", "rmsnorm"),
     ("norm's shift", "rmsnorm"),
+    ("RMSNorm's second quotient", "rmsnorm"),
     ("query norm", "rmsnorm"),
     ("rotation", "rotation"),
     ("weight", "attention"),
@@ -101,11 +106,12 @@ pub const ROTARY_MODULES: [(&str, &str); 21] = [
 /// The cases of a witness's change of the rotated decoders' template in Llama 3's form (milestone M30), and the
 /// module each is of: Gemma 3's but for the norm of the queries, the window and the norm after a half block, which
 /// Llama 3 does not have, and with a case of its queries' clamp, "query", in the place of "query norm".
-pub const LLAMA_MODULES: [(&str, &str); 19] = [
+pub const LLAMA_MODULES: [(&str, &str); 20] = [
     ("embedding", "embedding"),
     ("token's multiplier", "embedding"),
     ("RMSNorm", "rmsnorm"),
     ("norm's shift", "rmsnorm"),
+    ("RMSNorm's second quotient", "rmsnorm"),
     ("query", "linear"),
     ("rotation", "rotation"),
     ("weight", "attention"),
@@ -357,6 +363,14 @@ impl<'a> Maker<'a> {
         self.out.push(Case { name, change, expect, file, claim: c, words: proof.words, witness, desc: None });
     }
 
+    /// The case of a proof of the honest witness whose request's cells are laid out by `lay`, not by the statement's
+    /// layout (milestone M37): the prover's own checks hold, its batching taken at the places of `lay`.
+    fn laid<P: Perm16 + Default + Sync, M: Statement>(&mut self, p: &Prepared<M>, rd: &RData, name: &'static str, change: String, lay: &Layout<usize>) {
+        let proof = prove_laid::<P, Cpu>(p, rd, self.rcom, &self.rcom.root(), &Params::new(self.piece), &mut Cpu, lay);
+        let claim = claim_of(p, &self.r);
+        self.out.push(Case { name, change, expect: REQUEST_MSGS.batch, file: MODEL, claim, words: proof.words, witness: Vec::new(), desc: None });
+    }
+
     /// [`Maker::case`] of a change whose first broken check depends on the request's values (milestone M30): the
     /// verifier checks the lookup arguments before the zero-checks, so the case is expected refused by the lookup
     /// argument where the witness's own check finds a lookup that names no row of its table, by the zero-check
@@ -388,6 +402,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
     let mut mk = Maker::new(rcom, tables, piece);
     gpt2_witness::<P>(&mut mk, p, rd, im);
     tail::<P, _>(&mut mk, p, rd);
+    wrong_part::<P, _>(&mut mk, p, rd);
     out.extend(mk.out);
     out
 }
@@ -831,6 +846,30 @@ fn tail<P: Perm16 + Default + Sync, M: Statement>(mk: &mut Maker, p: &mut Prepar
     }
 }
 
+/// The case of a column of the wrong part, of every template (milestone M37, `tensor_model::layout`): the first
+/// column of the first norm's rows of block 1 (of the head where the model has one block) laid at the place of
+/// block 0's, in block 0's part, and block 0's at its place, in the next part; both columns are one segment of
+/// 2^`log_t` cells, so that the vector keeps its columns. The prover takes its batching at the places of that
+/// layout; the verifier takes the statement's.
+fn wrong_part<P: Perm16 + Default + Sync, M: Statement>(mk: &mut Maker, p: &Prepared<M>, rd: &RData) {
+    let circ = p.tm.circuit();
+    let (a, b) = (circ.parts[1], circ.parts[2]);
+    let mut lay = circ.request_layout();
+    let at = |s: usize| lay.segs.iter().position(|x| x.0 == s).expect("each segment laid");
+    let (ia, ib) = (at(a), at(b));
+    assert_eq!(lay.segs[ia].1, lay.segs[ib].1, "two segments of one length");
+    let (oa, ob) = (lay.segs[ia].2, lay.segs[ib].2);
+    assert_ne!(oa >> lay.h, ob >> lay.h, "two columns of the vector");
+    (lay.segs[ia].2, lay.segs[ib].2) = (ob, oa);
+    let next = if p.tm.n_layer() > 1 { "block 1" } else { "the head" };
+    let change = format!(
+        "the first column of {next}'s {} (2^{} cells) laid in block 0's part, at the place of block 0's, and block 0's in {next}'s part",
+        circ.segs[b].name,
+        lay.segs[ib].1
+    );
+    mk.laid::<P, M>(p, rd, "wrong part", change, &lay);
+}
+
 /// Every case of the rotated decoders' template (milestone M29), as [`cases`] for GPT-2's: the cases of the proof,
 /// the claim and the description ([`ROTARY_COMMON`]), then those of a witness's change, each of a module of the
 /// library ([`ROTARY_MODULES`]). `gm` is the integer model whose request `p` is. The case of the window is made
@@ -880,6 +919,7 @@ fn rotary_cases_rw<P: Perm16 + Default + Sync>(
     let mut mk = Maker::new(rcom, tables, piece);
     rotary_witness::<P>(&mut mk, p, rd, rw);
     tail::<P, _>(&mut mk, p, rd);
+    wrong_part::<P, _>(&mut mk, p, rd);
     out.extend(mk.out);
     out
 }
@@ -972,6 +1012,32 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             put(p, &mut j, dr, qrow::LIM, 0, Gl(S_MAX - sv - 1));
             let change = format!("the shift of row 0 of block 0's first RMSNorm's Quantise {sv} -> {}, its row of the small table and its limit following it", sv + 1);
             mk.case_first::<P, _>(p, rd, "norm's shift", change, j);
+        }
+    }
+    // RMSNorm's second quotient: the quotient `q2` of row 0 of block 0's first RMSNorm replaced by `(ss + p) div n` and
+    // its remainder by `(ss + p) mod n`, so that `n q2 + rem2 = ss` still holds in the field and the remainder is
+    // within 0 to `n - 1`; the row's later cells as they were. The quotient's top cell is then outside its width
+    // ([`rms::q2_w`]: 4 bits in Gemma 3's form, 0 in Llama 3's), and the lookup argument, which the verifier checks
+    // before the zero-checks, refuses it.
+    {
+        let dr = dm0[rbd::N1R];
+        let cell = |p: &Prepared<RModel>, c: usize| get(p, dr, nrow::RMS + c, 0).expect("inside").0 as u128;
+        let q2 = (0..4).map(|k| cell(p, rms::Q2 + k) << (16 * k)).sum::<u128>();
+        let rem2 = cell(p, rms::REM2);
+        let n = s.d as u128;
+        let total = n * q2 + rem2 + G as u128;
+        let (q2b, rem2b) = (total / n, total % n);
+        if q2b >> 64 == 0 {
+            let mut j = Journal::default();
+            for k in 0..4 {
+                put(p, &mut j, dr, nrow::RMS + rms::Q2 + k, 0, Gl((q2b >> (16 * k)) as u64 & 0xFFFF));
+            }
+            put(p, &mut j, dr, nrow::RMS + rms::REM2, 0, Gl(rem2b as u64));
+            let change = format!(
+                "the quotient of row 0 of block 0's first RMSNorm {q2} -> {q2b}, (ss + p) div n, and its remainder {rem2} -> {rem2b}: \
+n q2 + rem2 = ss in the field, the row's later cells as they were"
+            );
+            mk.case::<P, _>(p, rd, "RMSNorm's second quotient", change, BALANCE_MSG, MODEL, j, true);
         }
     }
     // The norm of the first query's first entry one more (Gemma 3).

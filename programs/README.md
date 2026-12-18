@@ -10,7 +10,7 @@ description names, `descriptions/`). Each is the file whose size and SHA-256 its
 |---|---|---|---|
 | `intgpt2-guest` | 206,464 | `7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae` | `crates/verifier/program.txt` |
 | `intgemma3-guest` | 223,344 | `452ebb60747c0d6c26af8822b7df122c86e9073560834ae8d6f6898621e420db` | `crates/verifier-gemma3/program.txt` |
-| `tensor-model-guest` | 1,609,104 | `cfcd7e44bc340490cee9daffe626df9312637825541123dbccf5200355706052` | `crates/tensor-model-verifier/program.txt` |
+| `tensor-model-guest` | 1,622,640 | `c3bb3e474eaded855d65387e0df68bb8ec6b4b42f1a8ec8f3986e292ce892325` | `crates/tensor-model-verifier/program.txt` |
 
 **Why they are tracked.** `crates/sp1`, the command that proves, holds both programs: its build reads them with
 SP1's `include_elf!` (`crates/sp1/src/lib.rs`). Building them needs SP1's toolchain (`sp1up`), and the build was
