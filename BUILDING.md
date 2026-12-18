@@ -704,13 +704,29 @@ in `crates/tensor-host`.
 **The card's memory by form (milestone M38, first part).** The card's engine can hold every cell of a request at its
 class by form (a byte, two, four or a whole word, by its kind and column: `crates/tensor/model-prove/src/widths.rs`),
 `R` as its int8 entries and a side table, and make the request's columns again where the batching and the openings
-read them (`Memory::All` in `crates/tensor-card`); nothing switches it on yet, and no card has run it. On the laptop:
-`cargo test --release` in `crates/tensor-card` holds its proofs to the CPU prover's (`tests/engine.rs`, the way "the
-memory of M38"), and `tests/classes.rs` and `tests/rows.rs` its classes and `R`'s rows. `tensor model-memory-form TOKENS
-REPLY PIECE [all|N]` counts what the engine's buffers hold at once, phase by phase, from the description `DESCRIPTION`
+read them (`Memory::All` in `crates/tensor-card`); the switch `CARD_MEMORY` of the second part turns it on. On the
+laptop: `cargo test --release` in `crates/tensor-card` holds its proofs to the CPU prover's (`tests/engine.rs`, the
+way "the memory of M38"), and `tests/classes.rs` and `tests/rows.rs` its classes and `R`'s rows. `tensor
+model-memory-form TOKENS REPLY PIECE [all|N]` counts what the engine's buffers hold at once, phase by phase, from the description `DESCRIPTION`
 names and the request's size alone (no weights; `CARD_WITNESS`, `CARD_TREES` and `LOG_E` as the run would set them).
 `scripts/m38-census.sh crates/tensor-host/target/release/tensor` runs it on the four models' descriptions and the
 engine's own count beside it (`research/runs/M38-census.md`); `python3 -I model/m38_census.py` derives the figures.
+
+**N blocks held, and the switch (milestone M38, second part).** The engine can also hold N of GPT-2's blocks at once
+and make each other block again where a pass reads it (`Memory::Blocks` in `crates/tensor-card`, with the witness made
+by the card's table). `CARD_MEMORY=all` or `CARD_MEMORY=N` switches the memory of M38 on for `tensor card-prove` and
+`tensor card-session`; `off`, the default, keeps M36's engine, and N needs GPT-2's template, `CARD_WITNESS=card` and
+fewer blocks than the model has. The line `card_memory` gives each block's makings. On the laptop, `cargo test
+--release` in `crates/tensor-card` holds the proofs at 2 blocks and at 1 to the CPU prover's (`tests/engine.rs`), every
+block made again to the CPU's cell for cell (`tests/witness.rs`) and the batching to the CPU's (`tests/batching.rs`);
+in `crates/tensor-host`, `cargo test --release --features card-host --test session -- --ignored --exact
+the_session_holds_the_memory_of_m38` runs a session at `all` and at 2 blocks with SP1's CPU prover (915 s on the
+laptop, with the variables of SP1's workers that the file's header gives). The run on a rented card is `scripts/m38-gpu.sh`, packed by `scripts/m38-bundle.sh REQUESTS` (`REQUESTS`: M35's five
+request files, not tracked); `python3 -I model/m38_plan.py` gives its GPU-hours, projected. It ran on 18 Dec 2026 on
+two H200s, one after the other (`research/runs/M38-h200.md`): the card's check, GPT-2 124M's request of 16 + 16 tokens
+six times and three sessions of M35's five requests, with M36's switches, `all` and 2 blocks, every proof the first
+session's byte for byte; `python3 -I model/m38_h200.py` derives the figures and refuses a record whose figures do not
+hold together.
 
 ## Build B: prove a request and check its proof
 
@@ -759,7 +775,8 @@ scripts/m30-setup.sh [1b|8b]    # milestones M30 and M31: Llama 3.2 1B (or Llama
 scripts/m30-llama3.sh BEFORE AFTER  # milestone M30: GPT-2 124M against M28's build as in M29, then Llama 3.2 1B's R, its request of 16 + 16 tokens with R's values from the mapped file, its guest and its tamper cases, and Gemma 3 270M's request with R's values from the file and laid out (research/runs/M30-llama3.md)
 scripts/m31-llama3-8b.sh STAGE [TENSOR]  # milestone M31, on a Linux machine with much memory: Llama 3.1 8B's conversion, fidelity, crates/llama3's replies beside it, the census of its requests' memory and Llama 3.2 1B's, the disk of the witness, its request of 16 + 16 tokens with R, the guest and the tamper cases; one stage a call, convert, fidelity, agree, census, census1b, disk or prove (research/runs/M31-llama3-8b.md, "How it was run")
 scripts/m33-fix.sh BEFORE AFTER Q241  # milestone M33: GPT-2 124M's request of 16 + 16 tokens with the build before, M33's and the way of 241 queries taking turns, three times each, then Gemma 3 270M's and Llama 3.2 1B's requests, their guests and their tamper cases with M33's build (7,023 s in research/runs/M33-fix.md; BEFORE is commit 61a87bc's build, Q241 this commit's changed by `--q241`: the script's header)
-scripts/m38-census.sh TENSOR   # milestone M38, first part: the card's memory by form, counted from the four models' descriptions, and the engine's own count of GPT-2 124M's request of 16 + 16 tokens beside it (research/runs/M38-census.md)
+scripts/m38-census.sh TENSOR   # milestone M38: the card's memory by form, counted from the four models' descriptions, and the engine's own count of GPT-2 124M's request of 16 + 16 tokens beside it, every block held and 2 blocks (research/runs/M38-census.md)
+scripts/m38-bundle.sh REQUESTS  # milestone M38, second part: what a rented card needs for scripts/m38-gpu.sh, packed into out/m38/m38-bundle.tar (REQUESTS: M35's five request files); sends nothing
 scripts/m37-layout.sh BEFORE G1 AFTER  # milestone M37: the request laid out block by block, with RMSNorm's quotient held by form; the three builds' programs and layouts, GPT-2 124M's request of 16 + 16 tokens three times each, the builds taking turns, Gemma 3 270M's and Llama 3.2 1B's requests once each, each guest, and the rotated models' tamper cases with AFTER (research/runs/M37-layout.md; BEFORE is M33's build, G1 the build of commit ba88b62)
 scripts/m29-gemma3.sh BEFORE AFTER [full]  # milestone M29: GPT-2 124M's request of 16 + 16 tokens with two builds of `tensor` taking turns, then Gemma 3 270M's R, its request of 16 + 16 tokens, its guest and its tamper cases, and with `full` its full request (about 44 minutes without `full` in research/runs/M29-gemma3.md, once built; BEFORE is commit 72f5df1's build, the script's comments say how; needs out/gemma3-int.bin from scripts/m10-setup.sh)
 scripts/verify-release-b.sh    # build B's proof of milestone M34, the asset of the release v0.2.0 ("Verify the published proofs"); run it at the tag. M27's proof, which it named until 13 Dec 2026, verifies at commit a7ec9be with that commit's script
@@ -873,7 +890,9 @@ python3 -I model/m32_plan.py      # milestone M32, before its run: each model's 
 python3 -I model/m32_plan.py --again  # the GPU-hours of M32's run on one H200 again with M33's program, model by model, projected from M32's own steps without M27's build, GPT-2 124M's try in 32-bit floats assumed (research/runs/M32-h200.md)
 python3 -I model/m32_h200.py      # milestone M32: GPT-2 124M, Gemma 3 270M and Llama 3.2 1B proved on one H200 and served there, the multiples over serving on the same machine; GPT-2 124M by M27's build on the same machine; the GPU-hours (research/runs/M32-h200.md)
 python3 -I model/m33_fix.py       # milestone M33: every challenge from three words a coordinate, and proofs of work of 16 bits; GPT-2 124M against the build before and the way of 241 queries, the stop rule of 5 %; Gemma 3 270M's and Llama 3.2 1B's requests, their guests' gas and their tamper cases (research/runs/M33-fix.md)
-python3 -I model/m38_census.py    # milestone M38, first part: the census of the card's memory by form held to the engine's own count, and the four models' requests of 512 + 512 tokens against the card's memory, with the process's own and SP1's server from M32's and M36's records (research/runs/M38-census.md)
+python3 -I model/m38_census.py    # milestone M38: the census of the card's memory by form held to the engine's own count, every block held and 2 blocks, and the four models' requests of 512 + 512 tokens against the card's memory, with the process's own and SP1's server from M32's and M36's records (research/runs/M38-census.md)
+python3 -I model/m38_plan.py      # milestone M38, second part, before its rental: the GPU-hours of scripts/m38-gpu.sh on one H200, projected from M36's, M34's, M32's and M37's records
+python3 -I model/m38_h200.py      # milestone M38 on two H200s: the card's check, GPT-2 124M's request of 16 + 16 tokens and three sessions of 512 + 512 tokens with M36's switches, every block held and 2 blocks; the engine's peaks beside the census, SP1's server's own memory, the makings, the GPU-hours (research/runs/M38-h200.md)
 python3 -I model/m37_layout.py    # milestone M37: the request's columns laid out block by block, and RMSNorm's quotient held by form; the layouts against M33's, the census's n and height at every number of exceptions, the three builds' proofs and guests' gas on GPT-2 124M's, Gemma 3 270M's and Llama 3.2 1B's requests of 16 + 16 tokens, the layout's change beside its projection, the tamper cases (research/runs/M37-layout.md)
 python3 -I model/soundness_b.py --check  # build B's soundness terms on each model's full request and the largest under each way of mending them; the note holds this output (research/soundness-terms-build-b.md)
 python3 -I model/soundness_bound_b.py --check  # a draft for the maintainer's decision (P-12): the conjectured bound of M33's program from those terms; the draft holds this output (research/soundness-bound-build-b.md)

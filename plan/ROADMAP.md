@@ -105,7 +105,11 @@ way to a goal is a projection until a run measures it, and says so.
   request, as here.
 - *Done on the way:* the request's columns laid out block by block, so that a prover can commit a block's columns
   before the later blocks exist and need not hold every block on the card at once (milestone M37, 18 Dec 2026; the
-  program recorded again; [`../docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section 18).
+  program recorded again; [`../docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section 18); then a
+  request held in less of the card's memory, the proof the same bytes: on GPT-2 124M's full request on one H200, the
+  engine's peak 0.715 of M36's switches' with every value held at its class by form, and 0.537 with 2 of its 12
+  blocks held at once, for a reply 1.092 and 1.150 times as long (milestone M38, 18 Dec 2026, one session each way;
+  [`../docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), sections 19 and 20).
 - *Stop rule and cap:* set by the maintainer when the item starts. Its goal includes that of item 10 (Later), of
   which one layer per proof is one way.
 
@@ -746,7 +750,7 @@ not the laptop's, did not fire.
 - *GPU-hours cap:* 0 for stage 2a; 3 for stage 2b, proposed with the estimate of `model/m32_plan.py` (2.30,
   projected) and accepted by the maintainer on 12 Dec 2026. Used: 0, and 1.885 for stage 2b (derived).
 
-### Milestones M0 to M37
+### Milestones M0 to M38
 
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
@@ -792,6 +796,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M35 | GPT-2 124M's session of five requests on one rented H200 through the inference-proofs benchmark's harness, with M33's program, `tensor card-session`, the replies written in parallel and a build for x86-64-v4; GPT-2 124M served on the same machine in 32-bit floats (stage 4, item a) | the pull request of branch `release-v020-2026-12-15` | [`M35-h200.md`](../research/runs/M35-h200.md) |
 | M36 | The Merkle trees and GPT-2 124M's witness on the card, behind two switches, the tensor proof the same bytes: the checks on one L40S; M35's five requests in a session on one H200 with the switches on, then off, and GPT-2 124M served on that machine in 32-bit floats (stage 4, item a) | the pull request of branch `speed-s5-s7-2026-12-17` | [`M36-h200.md`](../research/runs/M36-h200.md), [`M36-card.md`](../research/runs/M36-card.md) |
 | M37 | The request's columns laid out block by block, the exceptions and the counts last, and RMSNorm's quotient held by form, the program recorded again: on the laptop, GPT-2 124M's exit test, and GPT-2 124M's, Gemma 3 270M's and Llama 3.2 1B's requests of 16 + 16 tokens with M33's build, the quotient's alone and M37's, each verified natively and in SP1's executor; the tamper cases with a column of the wrong part (stage 4, items b and d) | the pull request of branch `guest-block-major-2026-12-18` | [`M37-general.md`](../research/runs/M37-general.md), [`M37-layout.md`](../research/runs/M37-layout.md) |
+| M38 | The card's memory by form, and N of GPT-2 124M's blocks held at once, the others made again by the card, behind the switch `CARD_MEMORY`, the tensor proof the same bytes: the census on the laptop; on one rented H200 the card's check, GPT-2 124M's request of 16 + 16 tokens and three sessions of M35's five requests, with M36's switches, every block held and 2 blocks (stage 4, item d) | the pull requests of branches `engine-memory-2026-12-18` and `engine-memory-blocks-2026-12-18` | [`M38-h200.md`](../research/runs/M38-h200.md), [`M38-census.md`](../research/runs/M38-census.md) |
 | M27 | The witness's cells copied to their columns a run at a time, their memory taken as zeros: the full request proved on one L40S and on one H200, with serving measured on the H200's machine (item 20) | in a private copy | [`M27-card.md`](../research/runs/M27-card.md), [`M27-h200.md`](../research/runs/M27-h200.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers

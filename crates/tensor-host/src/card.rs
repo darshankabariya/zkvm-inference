@@ -27,13 +27,19 @@
 //! models' stays in either case. A witness the table's functions refuse is made again by the CPU, and the line
 //! `card_witness_by` says so.
 //!
+//! Milestone M38: `CARD_MEMORY=all` holds every value at its class by form (`tensor_card::engine::Memory`), and
+//! `CARD_MEMORY=N` the same with N of GPT-2's blocks in the card's memory at once, each other block made again by the
+//! card where a pass reads it (GPT-2's template only, with `CARD_WITNESS=card`, N below the model's blocks); `off`,
+//! the default, keeps milestone M36's engine. The proof is the same bytes in every setting. The line `card_memory`
+//! gives the setting and each block's makings.
+//!
 //! **No security claim.** `VERIFIED` means that SP1's verifier accepts the proof for the program it names and
 //! that the public values are the claim, `C` and the SHA-256 of the model's description.
 use std::time::Instant;
 
 use sha2::{Digest as _, Sha256};
 use sp1_sdk::{HashableKey as _, ProveRequest, Prover, ProverClient, ProvingKey as _, SP1ProofWithPublicValues};
-use tensor_card::engine::{CardEngine, Lay};
+use tensor_card::engine::{CardEngine, Lay, Memory};
 use tensor_model::circuit::others;
 use tensor_model::claim::Claim;
 use tensor_model::verify::verify_described;
@@ -76,9 +82,12 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
             other => return Err(format!("card-prove: the option {other} is not host, card, profile or single")),
         }
     }
-    let (trees, blocks) = (trees_of()?, blocks_of()?);
+    let (trees, blocks, memory) = (trees_of()?, blocks_of()?, memory_of()?);
     if blocks && lay == Lay::Host {
         return Err("card-prove: CARD_WITNESS=card needs the layout card".into());
+    }
+    if memory != Memory::Off && lay == Lay::Host {
+        return Err("card-prove: CARD_MEMORY needs the layout card".into());
     }
     let (t, which) = table();
     let t = if timed {
@@ -92,13 +101,14 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let w = weights_of(weights)?;
     let q = checked_request(w.bytes, request_path)?;
     let int = int_static(&w)?;
+    memory_fits(memory, blocks, int)?;
     let start = Instant::now();
     let rd = int.r_data(&w, &desc)?;
     let r_values = start.elapsed().as_secs_f64();
     // The card's first call sets up its context, which is neither the witness nor proving: made before the clock
     // starts.
     tensor_card::warm(t);
-    let mut eng = engine(t, lay, packed, trees, blocks);
+    let mut eng = engine(t, lay, packed, trees, blocks, memory);
     tensor_card::profile::reset();
     tensor_card::engine::bufs_reset();
     let run = Run { weights, bytes: w.bytes, out, claim_out, piece, threads, which, lay, timed, packed, trees, card, r_values };
@@ -110,10 +120,11 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
 /// The engine of the card's passes. The trees with SP1's permutation applied to several states in one call where
 /// the build's field has a packed form (milestone M26); `packed` false keeps them a state at a time, as M20 to M25
 /// made them; `trees` has the table make them, in pieces of that many leaves as a power of two, and `blocks` GPT-2's
-/// witness too (milestone M36).
-fn engine(t: &'static tensor_card::Table, lay: Lay, packed: bool, trees: Option<u32>, blocks: bool) -> CardEngine {
+/// witness too (milestone M36); `memory` holds the request's values as milestone M38 does.
+fn engine(t: &'static tensor_card::Table, lay: Lay, packed: bool, trees: Option<u32>, blocks: bool, memory: Memory) -> CardEngine {
     let eng = if packed { CardEngine::with(t, lay).trees_with(crate::native_many) } else { CardEngine::with(t, lay) };
     let eng = if blocks { eng.witness_on_table() } else { eng };
+    let eng = if memory != Memory::Off { eng.memory(memory) } else { eng };
     match trees {
         Some(piece) => eng.trees_on_table(crate::sp1_perm(), crate::native_many, piece),
         None => eng,
@@ -142,6 +153,51 @@ fn blocks_of() -> Result<bool, String> {
         Err(_) | Ok("cpu") => Ok(false),
         Ok("card") => Ok(true),
         Ok(v) => Err(format!("CARD_WITNESS={v}: card or cpu")),
+    }
+}
+
+/// How the engine holds a request's values (milestone M38): `CARD_MEMORY=all` every value at its class by form,
+/// every block held; `CARD_MEMORY=N` (a whole number from 1) N blocks held at once; `off` or nothing, milestone M36's
+/// engine.
+fn memory_of() -> Result<Memory, String> {
+    match std::env::var("CARD_MEMORY").as_deref() {
+        Err(_) | Ok("off") => Ok(Memory::Off),
+        Ok("all") => Ok(Memory::All),
+        Ok(v) => match v.parse::<usize>() {
+            Ok(n) if n >= 1 && v == n.to_string() => Ok(Memory::Blocks(n)),
+            _ => Err(format!("CARD_MEMORY={v}: off, all or a number of blocks from 1")),
+        },
+    }
+}
+
+/// The setting N makes GPT-2's blocks again with the card's maker: GPT-2's template, its witness made by the card
+/// (`CARD_WITNESS=card`), and fewer blocks than the model has (`all` holds them all).
+fn memory_fits(memory: Memory, blocks: bool, int: &Int) -> Result<(), String> {
+    let Memory::Blocks(n) = memory else { return Ok(()) };
+    let Int::Gpt2(m) = int else {
+        return Err(format!("CARD_MEMORY={n}: GPT-2's template only (the card makes no other model's blocks again); all holds every block"));
+    };
+    if !blocks {
+        return Err(format!("CARD_MEMORY={n} needs CARD_WITNESS=card: the card makes the blocks again"));
+    }
+    let layers = m.w.cfg.n_layer;
+    if n >= layers {
+        return Err(format!("CARD_MEMORY={n}: below the model's {layers} blocks; all holds every block"));
+    }
+    Ok(())
+}
+
+/// Seconds since 1970 (UTC) by this machine's clock: the clock of the samples a rented run takes of the card.
+fn unix_now() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+}
+
+/// The setting's word: off, all or N.
+fn memory_word(m: Memory) -> String {
+    match m {
+        Memory::Off => "off".into(),
+        Memory::All => "all".into(),
+        Memory::Blocks(n) => n.to_string(),
     }
 }
 
@@ -335,6 +391,18 @@ fn prove_prepared<M: Statement>(
             println!("RESULT card_func T={tt} piece={piece} scope=\"{scope}\" func={func} calls={calls} seconds={seconds:.3}");
         }
     }
+    let made = eng.makings();
+    println!(
+        "RESULT card_memory T={tt} piece={piece} setting={} makings={} made_again={} made_again_counting={} by_scope={}",
+        memory_word(eng.memory_of()),
+        made.blocks.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(","),
+        made.blocks.iter().map(|n| n.saturating_sub(1)).sum::<usize>(),
+        made.counting,
+        tensor_card::profile::SCOPES.iter().zip(&made.by_scope).map(|(s, n)| format!("{}:{n}", s.replace(' ', "_"))).collect::<Vec<_>>().join(","),
+    );
+    for (scope, bytes) in tensor_card::engine::bufs_by_scope() {
+        println!("RESULT card_bufs T={tt} piece={piece} scope=\"{scope}\" peak_MB={:.0}", mb(bytes));
+    }
     let lay_word = if lay == Lay::Host { "host" } else { "card" };
     let phases: Vec<&str> = PHASES.to_vec();
     assert_eq!(proof.times.len(), phases.len(), "a time a phase");
@@ -468,7 +536,7 @@ pub async fn session_cmd(weights: &str, piece: &str, outdir: &str, backend: &str
     }
     let piece = piece_of(piece)?;
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
-    let (trees, blocks) = (trees_of()?, blocks_of()?);
+    let (trees, blocks, memory) = (trees_of()?, blocks_of()?, memory_of()?);
     let (t, which) = table();
     let card = tensor_card::info();
     let start = Instant::now();
@@ -476,6 +544,7 @@ pub async fn session_cmd(weights: &str, piece: &str, outdir: &str, backend: &str
     let w = weights_of(weights)?;
     let int = int_static(&w)?;
     int.sizes_of(&desc)?;
+    memory_fits(memory, blocks, int)?;
     let load_s = start.elapsed().as_secs_f64();
     let start = Instant::now();
     let rd = int.r_data(&w, &desc)?;
@@ -485,7 +554,7 @@ pub async fn session_cmd(weights: &str, piece: &str, outdir: &str, backend: &str
     let commit_r_s = start.elapsed().as_secs_f64();
     tensor_card::warm(t);
     std::fs::create_dir_all(outdir).map_err(|e| format!("{outdir}: {e}"))?;
-    let s = Session { weights, bytes: w.bytes, int, desc, rd, r: Some(RCom { com, from }), piece, threads, which, trees, blocks, card, outdir, requests };
+    let s = Session { weights, bytes: w.bytes, int, desc, rd, r: Some(RCom { com, from }), piece, threads, which, trees, blocks, memory, card, outdir, requests };
     let loaded = [("load_s", load_s), ("R_values_s", r_values_s), ("commit_R_s", commit_r_s)];
     let start = Instant::now();
     match backend {
@@ -515,6 +584,7 @@ struct Session<'a> {
     which: &'static str,
     trees: Option<u32>,
     blocks: bool,
+    memory: Memory,
     card: (String, u64),
     outdir: &'a str,
     requests: &'a [&'a str],
@@ -526,7 +596,7 @@ async fn session_on<P: Prover>(client: &P, backend: &str, client_s: f64, loaded:
     println!("RESULT card_sp1_client backend={backend} client_s={client_s:.3}");
     let setup_s = session.elapsed().as_secs_f64();
     println!(
-        "RESULT card_session_setup backend={backend} requests={} piece={} table={} states_a_call={} {} client_s={client_s:.3} sp1_setup_s={sp1_setup_s:.3} setup_s={setup_s:.3} R_from={} R={}",
+        "RESULT card_session_setup backend={backend} requests={} piece={} table={} states_a_call={} {} client_s={client_s:.3} sp1_setup_s={sp1_setup_s:.3} setup_s={setup_s:.3} R_from={} R={} card_memory={}",
         s.requests.len(),
         s.piece,
         s.which,
@@ -534,15 +604,17 @@ async fn session_on<P: Prover>(client: &P, backend: &str, client_s: f64, loaded:
         loaded.iter().map(|(k, v)| format!("{k}={v:.3}")).collect::<Vec<_>>().join(" "),
         s.r.as_ref().map_or("", |r| r.from),
         hex(&digest_bytes(&s.r.as_ref().expect("R's commitment is held").com.root())),
+        memory_word(s.memory),
     );
     let requests = s.requests;
     for (k, path) in requests.iter().enumerate() {
         let started = Instant::now();
+        let tensor_from = unix_now();
         let (out, claim_out, sp1_out) = (format!("{}/{k}.proof", s.outdir), format!("{}/{k}.claim", s.outdir), format!("{}/{k}.sp1", s.outdir));
         let made = tokio::task::block_in_place(|| -> Result<Made, String> {
             let q = checked_request(s.bytes, path)?;
             let t = s.int;
-            let mut eng = engine(table().0, Lay::Card, true, s.trees, s.blocks);
+            let mut eng = engine(table().0, Lay::Card, true, s.trees, s.blocks, s.memory);
             tensor_card::profile::reset();
             tensor_card::engine::bufs_reset();
             let run = Run {
@@ -564,11 +636,15 @@ async fn session_on<P: Prover>(client: &P, backend: &str, client_s: f64, loaded:
         })
         .map_err(|e| format!("request {k} ({path}): {e}"))?;
         let tensor_s = started.elapsed().as_secs_f64();
+        let (tensor_to, sp1_from) = (unix_now(), unix_now());
         let start = Instant::now();
         sp1_one(client, &pk, backend, 0.0, &s.desc, &made.claim, &made.proof, &sp1_out).await.map_err(|e| format!("request {k} ({path}): {e}"))?;
         let sp1_s = start.elapsed().as_secs_f64();
+        let sp1_to = unix_now();
+        // Milestone M38: the clock of the machine's samples of the card (seconds since 1970, UTC), where each proof
+        // started and ended.
         println!(
-            "RESULT card_session_request index={k} request={path} tensor_s={tensor_s:.3} sp1_s={sp1_s:.3} seconds={:.3} proof={out} claim={claim_out} sp1_proof={sp1_out}",
+            "RESULT card_session_request index={k} request={path} tensor_s={tensor_s:.3} sp1_s={sp1_s:.3} seconds={:.3} proof={out} claim={claim_out} sp1_proof={sp1_out} tensor_from_unix={tensor_from:.3} tensor_to_unix={tensor_to:.3} sp1_from_unix={sp1_from:.3} sp1_to_unix={sp1_to:.3}",
             started.elapsed().as_secs_f64()
         );
     }

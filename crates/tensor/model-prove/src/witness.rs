@@ -649,8 +649,11 @@ pub trait Counter {
     fn rewritten(&mut self, _cells: &Store, _segs: &[usize]) {}
     /// The parts of GPT-2's witness made by an engine (milestone M36): every cell but the exceptions' and the counts',
     /// and the products' outputs, for `tokens` and the `reply` they end in; `None` where the engine makes none, and this
-    /// crate does. An engine keeps the segments and gives a store of those the host reads ([`Store::absent`]).
-    fn parts(&mut self, _im: &IntModel, _tm: &Model, _tokens: &[u32], _reply: &[u32]) -> Option<Result<Made, String>> {
+    /// crate does. An engine keeps the segments and gives a store of those the host reads ([`Store::absent`]). `rd`
+    /// and `tables` are for an engine that counts a part's uses as it makes it (milestone M38), which then counts no
+    /// domain of that part again at [`Counter::count`].
+    #[allow(clippy::too_many_arguments)]
+    fn parts(&mut self, _im: &IntModel, _tm: &Model, _tokens: &[u32], _reply: &[u32], _rd: &RData, _tables: &Tables) -> Option<Result<Made, String>> {
         None
     }
     /// What the engine made by [`Counter::parts`] does not hold, for the reason given: it lets it go, and this crate
@@ -941,7 +944,7 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
     // An engine's parts (milestone M36), held to the statement by its count of every domain, which runs every relation;
     // not compared with crates/model's forward pass, which is not run.
     let mut laps = Laps::new();
-    if let Some(made) = counter.parts(im, &tm0, &tokens, reply) {
+    if let Some(made) = counter.parts(im, &tm0, &tokens, reply, rd, &tables) {
         let ended = made.and_then(|m| {
             laps.lap("the cells and the products' outputs, by the engine");
             let f = finish(&tm0, &again, m.cells, m.ys, &locs, rd, &pubs, &tables, counter, &mut laps)?;

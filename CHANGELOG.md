@@ -5,15 +5,34 @@ all, milestone by milestone.
 
 ## Not released
 
+- **M38 on one H200** (milestone M38, 18 Dec 2026 (UTC); `research/runs/M38-h200.md`, `docs/07-stage4-build-b.md`,
+  section 20). The card ran the memory of M38 on GPT-2 124M: M35's five requests of 512 + 512 tokens took 58.676 s a
+  reply with `CARD_MEMORY=all` and 61.753 s with `CARD_MEMORY=2`, where the same machine took 53.712 s with M36's
+  switches alone, for an engine's peak on the card of 26,368 MB and 19,795 MB where it was 36,884 MB (measured; one
+  session each way). Every tensor proof was the first session's, byte for byte, and request 0's SP1 proof VERIFIED on
+  the laptop. 1.188 GPU-hours on two machines: the first stopped after the card's check had passed, on the run
+  script's reading of a test's line, which `scripts/m38-gpu.sh` now reads as cargo prints it (`tests/m20/test_m38.py`).
+  New: `model/m38_h200.py`.
+
+- **N blocks held, and the switch** (milestone M38, second part, 18 Dec 2026; `research/runs/M38-census.md`,
+  `docs/07-stage4-build-b.md`, section 20). The card's engine can hold N of GPT-2's blocks at once and make each other
+  block again where a pass reads it, with the same proof word for word on the laptop's host build of the card's
+  passes, at 2 blocks and at 1; `CARD_MEMORY=all` or `CARD_MEMORY=N` switches the memory of M38 on for `tensor
+  card-prove` and `tensor card-session`, off by default; one H200 ran it (above). The census counts the setting as
+  built: on GPT-2 124M's request of 16 + 16 tokens with 2 blocks held it is 1.0071 of the engine's own count; at
+  512 + 512 tokens the engine's peak with 2 of GPT-2 124M's blocks held is 21.4 GB, against 26.4 GB with every block
+  (derived), and Llama 3.1 8B with SP1's server beside would come under a line of 132.1 GB with 25 of its 32 blocks
+  held, 130.2 GB (projected: the card makes GPT-2's blocks again only). The guest program, `R` and every proof's bytes
+  are as they were. New: `scripts/m38-gpu.sh` and `scripts/m38-bundle.sh` for a rented card, `model/m38_plan.py`.
 - **The card's memory by form, first part** (milestone M38, 18 Dec 2026; `research/runs/M38-census.md`,
   `docs/07-stage4-build-b.md`, section 19). The card's engine can hold every cell of a request at its class by form, a
   byte, two, four or a whole word (`crates/tensor/model-prove/src/widths.rs`), `R` as the weights file's int8 entries
   and a side table, and make the request's columns again where they are read, with the same proof word for word on
-  the laptop's host build of the card's passes; nothing switches it on yet, and no card has run it. `tensor
-  model-memory-form` counts its buffers from a description: on GPT-2 124M's request of 16 + 16 tokens 1.00002 of the
-  engine's own count, which is 0.592 of M36's way; at 512 + 512 tokens the engine's peak is 26.4 GB for GPT-2 124M,
-  29.4 GB for Gemma 3 270M, 47.6 GB for Llama 3.2 1B and 110.6 GB for Llama 3.1 8B (derived). The guest program, `R`
-  and every proof's bytes are as they were. New: `scripts/m38-census.sh`, `model/m38_census.py`.
+  the laptop's host build of the card's passes; the second part's switch turns it on, and one H200 ran it (above).
+  `tensor model-memory-form` counts its buffers from a description: on GPT-2 124M's request of 16 + 16 tokens
+  1.00002 of the engine's own count, which is 0.592 of M36's way; at 512 + 512 tokens the engine's peak is 26.4 GB for
+  GPT-2 124M, 29.4 GB for Gemma 3 270M, 47.6 GB for Llama 3.2 1B and 110.6 GB for Llama 3.1 8B (derived). The guest
+  program, `R` and every proof's bytes are as they were. New: `scripts/m38-census.sh`, `model/m38_census.py`.
 - **The request laid out block by block; the program recorded again** (milestone M37, 18 Dec 2026;
   `research/runs/M37-general.md`, `research/runs/M37-layout.md`, `docs/07-stage4-build-b.md`, section 18). The
   request's columns are laid out a part at a time: the embedding's, one part a block of the model, the head's, and

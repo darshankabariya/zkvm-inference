@@ -54,7 +54,9 @@ fn tokens(n: usize, vocab: usize) -> Vec<u32> {
 }
 
 /// Every part made with `t` is the CPU's witness `p`, its cells held by value or, with `form`, at their classes
-/// (milestone M38); returns the segments and the outputs compared.
+/// (milestone M38); then each block made again by a maker of blocks again (`Blocks::again`, the setting N of M38),
+/// from its weights and the stream before it, after every other part, is the same, cell for cell, at the same
+/// classes. Returns the segments and the outputs of the first making compared.
 fn same_parts(name: &str, t: &'static Table, im: &Model, p: &Prepared, form: bool) -> (usize, usize) {
     let dims = Dims { log_e: 0, ..p.tm.dims() };
     let tm = model(sizes_of(&im.w.cfg).expect("sizes"), dims);
@@ -62,9 +64,9 @@ fn same_parts(name: &str, t: &'static Table, im: &Model, p: &Prepared, form: boo
     let cl = classes(&tm);
     let blocks = if form { Blocks::new(t, &tm, im).by_form(&cl) } else { Blocks::new(t, &tm, im) };
     let owner = owners(&tm, blocks.parts());
-    let (mut segs, mut outs) = (0, 0);
-    let mut hold = |k: usize, part: &Part| {
-        let what = format!("the {name}'s table, part {k}");
+    let mut counted = (0, 0);
+    let hold = |k: usize, part: &Part, again: bool, counted: &mut (usize, usize)| {
+        let what = format!("the {name}'s table, part {k}{}", if again { ", made again" } else { "" });
         let mut got: Vec<usize> = part.cells.iter().map(|c| c.0).collect();
         got.sort_unstable();
         let want: Vec<usize> = (0..owner.len()).filter(|&s| owner[s] == Some(k)).collect();
@@ -78,7 +80,7 @@ fn same_parts(name: &str, t: &'static Table, im: &Model, p: &Prepared, form: boo
             if let Some(i) = (0..want.len()).find(|&i| got[i] != want[i]) {
                 panic!("{what}: segment {s} ({}), entry {i} is {} and the CPU's {}", circ.segs[*s].name, got[i].to_i64(), want[i].to_i64());
             }
-            segs += 1;
+            counted.0 += 1;
         }
         for (q, c) in &part.ys {
             let want = p.y.seg(*q);
@@ -87,25 +89,39 @@ fn same_parts(name: &str, t: &'static Table, im: &Model, p: &Prepared, form: boo
             if let Some(i) = (0..want.len()).find(|&i| got[i] != want[i]) {
                 panic!("{what}: product {q}'s output, entry {i} is {} and the CPU's {}", got[i].to_i64(), want[i].to_i64());
             }
-            outs += 1;
+            counted.1 += 1;
         }
         p.cells.release();
         p.y.release();
     };
     let (part, mut x) = blocks.embedding(&p.tokens()).expect("the embedding holds");
-    hold(0, &part);
+    hold(0, &part, false, &mut counted);
     drop(part);
+    // Each block's weights and the residual stream before it, kept to make the block again.
+    let mut before = Vec::with_capacity(tm.sizes.n_layer);
     for l in 0..tm.sizes.n_layer {
-        let (part, next) = blocks.block(l, &x).expect("the block holds");
-        hold(1 + l, &part);
-        x = next;
+        let w = blocks.layer(l);
+        let (part, next) = blocks.block_with(l, &w, &x).expect("the block holds");
+        hold(1 + l, &part, false, &mut counted);
+        before.push((w, std::mem::replace(&mut x, next)));
     }
     let (part, logits) = blocks.head(&x, &p.reply).expect("the head holds");
-    hold(1 + tm.sizes.n_layer, &part);
+    hold(1 + tm.sizes.n_layer, &part, false, &mut counted);
+    drop(part);
     assert!(logits == p.logits, "the {name}'s table: the logits");
-    assert_eq!(outs, circ.products.len(), "every product's output");
-    assert_eq!(segs, owner.iter().flatten().count(), "every segment a part writes");
-    (segs, outs)
+    assert_eq!(counted.1, circ.products.len(), "every product's output");
+    assert_eq!(counted.0, owner.iter().flatten().count(), "every segment a part writes");
+    // Milestone M38's setting N: each block made again, the last first, by a maker that holds no weights of the model.
+    let again = Blocks::again(t, &tm, im.w.cfg.ln_eps, &im.w.exp, &im.w.gelu);
+    let again = if form { again.by_form(&cl) } else { again };
+    let mut remade = (0, 0);
+    for (l, (w, x)) in before.iter().enumerate().rev() {
+        let (part, _) = again.block_with(l, w, x).expect("the block made again holds");
+        hold(1 + l, &part, true, &mut remade);
+    }
+    let blocks_segs = owner.iter().filter(|o| o.is_some_and(|k| k >= 1 && k <= tm.sizes.n_layer)).count();
+    assert_eq!(remade.0, blocks_segs, "every segment of every block, made again");
+    counted
 }
 
 fn request(text: &str) -> (Vec<u32>, Vec<u32>) {

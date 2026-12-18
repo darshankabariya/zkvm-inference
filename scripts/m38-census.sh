@@ -9,14 +9,18 @@
 #   1. the census of GPT-2 124M's request of 16 + 16 tokens at a piece of 2^22, setting `all`, with the trees and the
 #      witness made by the card's table (CARD_TREES=card CARD_WITNESS=card), and its exceptions' log, 8, from
 #      research/runs/M37-layout.md;
-#   2. the engine's own count of its buffers on that request, M36's way and M38's, on the host's build of the card's
-#      passes: crates/tensor-card's ignored test `the_memory_of_m38_on_gpt2_at_16_and_16`, run alone, as the counter
-#      is the process's (it reads out/gpt2-int.bin, which scripts/m1-setup.sh makes);
+#   2. the engine's own count of its buffers on that request, M36's way and M38's (every block held, and 2 blocks held
+#      since M38's second part), on the host's build of the card's passes: crates/tensor-card's ignored test
+#      `the_memory_of_m38_on_gpt2_at_16_and_16`, run alone, as the counter is the process's (it reads
+#      out/gpt2-int.bin, which scripts/m1-setup.sh makes);
 #   3. the census of the four models' requests of 512 + 512 tokens at a piece of 2^28, the piece of M32's to M36's
 #      requests on a card: every block held; GPT-2 124M's also with two blocks held; Llama 3.1 8B's also with 31 to 24,
-#      22, 20 and 16 blocks held. A number of blocks is a setting of a later step, which makes the other blocks again where they
-#      are read: its figure is projected. GPT-2 124M's exceptions' log is its record's, 12 (research/runs/M37-general.md);
-#      the other models have none at 512 + 512 tokens, and the census takes the most a proof may name, 2^20.
+#      22, 20 and 16 blocks held. A number of blocks is the engine's setting N (M38's second part), which makes the
+#      other blocks again where they are read; the card makes GPT-2's blocks again only, so Llama 3.1 8B's figures with
+#      fewer blocks are projected. GPT-2 124M's exceptions' log is its record's, 12 (research/runs/M37-general.md); the
+#      other models have none at 512 + 512 tokens, and the census takes the most a proof may name, 2^20;
+#   4. the census of GPT-2 124M's request of 16 + 16 tokens as in 1., with 2 blocks held (M38's second part), for the
+#      engine's own count of that way in 2.
 # The derived figures are model/m38_census.py's, on the record that holds this run's log.
 #
 # Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms);
@@ -82,7 +86,7 @@ census descriptions/gpt2-124m.txt "$ON" 32 16 22 all 8
 say "2. The engine's own count on that request"
 printf '$ (cd crates/tensor-card && cargo test --release --locked --test engine -- --ignored --exact the_memory_of_m38_on_gpt2_at_16_and_16 --nocapture)\n' | out
 (cd crates/tensor-card && cargo test --release --locked --test engine -- --ignored --exact the_memory_of_m38_on_gpt2_at_16_and_16 --nocapture 2>&1) \
-  | { grep -E '^(BUFS_PEAK|BUFS_SCOPE|R_COPY|test result:|test the_memory)' || true; } | out
+  | { grep -E '^(BUFS_PEAK|BUFS_SCOPE|R_COPY|MAKINGS|test result:|test the_memory)' || true; } | out
 
 say "3. The census of the four models' requests of 512 + 512 tokens"
 part "GPT-2 124M, every block"
@@ -99,4 +103,6 @@ for n in 31 30 29 28 27 26 25 24 22 20 16; do
   part "Llama 3.1 8B, $n blocks"
   census descriptions/llama-3.1-8b.txt "CARD_TREES=card" 1024 512 28 "$n"
 done
+say "4. The census of GPT-2 124M's request of 16 + 16 tokens, 2 blocks held"
+census descriptions/gpt2-124m.txt "$ON" 32 16 22 2 8
 echo "M38 CENSUS DONE" | out
