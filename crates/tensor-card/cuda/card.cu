@@ -52,12 +52,8 @@ static u32 grid_for(u64 n, u32 threads, u32 cap = 1u << 20) {
 
 __constant__ u32 d_sha_k[64] = {ZK_SHA256_K_LIST};
 
-// Entry i of a column of `es` bytes an entry: a signed word of 4 bytes stands for x mod g (ffi/host.cpp, `ld`).
-__device__ __forceinline__ u64 ld(const void* v, u32 es, u64 i) {
-    if (es == 8) return (static_cast<const u64*>(v))[i];
-    int32_t x = (static_cast<const int32_t*>(v))[i];
-    return x >= 0 ? (u64)x : zk::G - (u64)(-(int64_t)x);
-}
+// Entry i of a column of the class of code `es` (include/card/passes.cuh, `cell`; ffi/host.cpp, `ld`).
+__device__ __forceinline__ u64 ld(const void* v, u32 es, u64 i) { return cell(v, es, i); }
 
 static Gl2* ext(u64* p) { return reinterpret_cast<Gl2*>(p); }
 static const Gl2* ext(const u64* p) { return reinterpret_cast<const Gl2*>(p); }
@@ -159,6 +155,24 @@ static u32 cardd_narrow(u32* dst, const u64* src, u64 n) {
     k_narrow<<<grid_for(n, 256), 256>>>(dst, src, n);
     CKL();
     return 1;
+}
+
+// Milestone M38: n elements packed at the class of code `es` (include/card/passes.cuh, `pack_at`); the number of
+// values outside it, each written as zero.
+__global__ void k_pack(void* dst, const u64* src, u32 es, u64 n, unsigned long long* bad) {
+    GRID_STRIDE(i, n) {
+        if (!pack_at(dst, src, es, i)) atomicAdd(bad, 1ull);
+    }
+}
+static u64 cardd_pack(void* dst, const u64* src, u32 es, u64 n) {
+    ONE_CALLER;
+    unsigned long long* bad = static_cast<unsigned long long*>(g_params.get(8));
+    CK(cudaMemsetAsync(bad, 0, 8, 0));
+    k_pack<<<grid_for(n, 256), 256>>>(dst, src, es, n, bad);
+    CKL();
+    unsigned long long b = 0;
+    CK(cudaMemcpy(&b, bad, 8, cudaMemcpyDeviceToHost));
+    return b;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -684,6 +698,300 @@ static void cardd_gather_in(const CardGather* g, const CardBox* boxes, u64 n, u6
     CKL();
 }
 
+// Milestone M38: a product's operand bound to the output's point (include/card/passes.cuh, `bind_sum`). A block an
+// index x, its threads over the settings o, where they are many; a thread an index where they are few.
+__global__ void k_bind_wide(const BindParams* P, const GBox* boxes, u64 n, Gl2* out) {
+    for (u64 x = blockIdx.x; x < n; x += gridDim.x) {
+        Gl2 acc[1] = {bind_sum(*P, boxes, x, threadIdx.x, blockDim.x)};
+        Gl2 s[1];
+        block_sum<1>(acc, s);
+        if (threadIdx.x == 0) out[x] = zk::e_add(out[x], zk::e_mul_base(s[0], P->coeff));
+        __syncthreads();
+    }
+}
+__global__ void k_bind_narrow(const BindParams* P, const GBox* boxes, u64 n, Gl2* out) {
+    GRID_STRIDE(x, n) out[x] = zk::e_add(out[x], zk::e_mul_base(bind_sum(*P, boxes, x, 0, 1), P->coeff));
+}
+static void cardd_bind(const CardBind* b, const CardBox* boxes, u64 n, u64* out) {
+    ONE_CALLER;
+    size_t bytes = sizeof(BindParams) + (size_t)b->g.n_boxes * sizeof(GBox);
+    std::vector<u8> buf(bytes);
+    memcpy(buf.data(), b, sizeof(BindParams));
+    if (b->g.n_boxes > 0) memcpy(buf.data() + sizeof(BindParams), boxes, (size_t)b->g.n_boxes * sizeof(GBox));
+    u8* d = static_cast<u8*>(g_params.get(bytes));
+    CK(cudaMemcpy(d, buf.data(), bytes, cudaMemcpyHostToDevice));
+    const BindParams* P = reinterpret_cast<const BindParams*>(d);
+    const GBox* bx = reinterpret_cast<const GBox*>(d + sizeof(BindParams));
+    if (b->n_o >= 6)
+        k_bind_wide<<<(u32)(n < 65535 ? n : 65535), 256>>>(P, bx, n, ext(out));
+    else
+        k_bind_narrow<<<grid_for(n, 256), 256>>>(P, bx, n, ext(out));
+    CKL();
+}
+
+// Milestone M38: a segment folded on its high variables (api.h, fold_high): a thread an entry y and a run of `per`
+// settings z, then the runs summed. Neighbouring threads read neighbouring entries.
+__global__ void k_fold_high(const void* col, u32 es, u64 off, u32 j, u64 nz, u64 per, u64 runs, const Gl2* eq, Gl2* part) {
+    u64 ny = 1ull << j;
+    GRID_STRIDE(i, ny * runs) {
+        u64 y = i & (ny - 1), q = i >> j;
+        Gl2 acc = zk::e_zero();
+        u64 end = (q + 1) * per < nz ? (q + 1) * per : nz;
+        for (u64 z = q * per; z < end; z++) {
+            u64 v = ld(col, es, off + y + (z << j));
+            if (v != 0) acc = zk::e_add(acc, zk::e_mul_base(eq[z], v));
+        }
+        part[i] = acc;
+    }
+}
+__global__ void k_sum_runs(const Gl2* part, u64 ny, u64 runs, Gl2* out) {
+    GRID_STRIDE(y, ny) {
+        Gl2 acc = zk::e_zero();
+        for (u64 q = 0; q < runs; q++) acc = zk::e_add(acc, part[q * ny + y]);
+        out[y] = acc;
+    }
+}
+static void cardd_fold_high(const void* col, u32 es, u64 off, u32 j, u32 log, const u64* eq, u64* out) {
+    ONE_CALLER;
+    u64 ny = 1ull << j, nz = 1ull << (log - j);
+    // About 2^20 threads, each over a run of z.
+    u64 runs = (1ull << 20) >> (j < 20 ? j : 20);
+    if (runs > nz) runs = nz;
+    if (runs < 1) runs = 1;
+    u64 per = (nz + runs - 1) / runs;
+    runs = (nz + per - 1) / per;
+    Gl2* part = static_cast<Gl2*>(g_partials.get((size_t)(runs * ny) * sizeof(Gl2)));
+    k_fold_high<<<grid_for(ny * runs, 256), 256>>>(col, es, off, j, nz, per, runs, ext(eq), part);
+    CKL();
+    k_sum_runs<<<grid_for(ny, 256), 256>>>(part, ny, runs, ext(out));
+    CKL();
+}
+
+// Milestone M38: R's combined column from its int8 copy (api.h, combine_int8), a thread an entry.
+__global__ void k_combine_int8(Gl2* g, const int8_t* const* cols, u32 ncols, u64 n, const Gl2* k) {
+    GRID_STRIDE(i, n) {
+        Gl2 acc = g[i];
+        for (u32 c = 0; c < ncols; c++) {
+            int v = cols[c][i];
+            if (v != 0) acc = zk::e_add(acc, zk::e_mul_base(k[c], of_int(v)));
+        }
+        g[i] = acc;
+    }
+}
+static void cardd_combine_int8(u64* g, const void* const* cols, u32 ncols, u64 n, const u64* k) {
+    ONE_CALLER;
+    size_t pb = (size_t)ncols * sizeof(void*), kb = (size_t)ncols * 2 * sizeof(u64);
+    u8* d = static_cast<u8*>(g_params.get(pb + kb));
+    CK(cudaMemcpy(d, cols, pb, cudaMemcpyHostToDevice));
+    CK(cudaMemcpy(d + pb, k, kb, cudaMemcpyHostToDevice));
+    k_combine_int8<<<grid_for(n, 256), 256>>>(ext(g), reinterpret_cast<const int8_t* const*>(d), ncols, n,
+                                              reinterpret_cast<const Gl2*>(d + pb));
+    CKL();
+}
+
+// Milestone M38: R's queried rows by int8 products (api.h, eq_split, planes, rows_int8, rows_side). The powers
+// z_b = x^(2^b) of each query's point, b from 1 to h - 1, on the host; then elo and ehi a thread an entry.
+__global__ void k_eq_split(const u64* zs, u32 nq, u32 h, u32 lo, u64* elo, u64* ehi) {
+    const u32 zn = h - 1, hi = zn - lo;
+    const u64 nlo = (u64)nq << lo, nhi = (u64)nq << hi;
+    GRID_STRIDE(i, nlo + nhi) {
+        if (i < nlo) {
+            elo[i] = eq_entry(zs + (i >> lo) * zn, lo, i & ((1ull << lo) - 1));
+        } else {
+            const u64 j = i - nlo;
+            ehi[j] = eq_entry(zs + (j >> hi) * zn + lo, hi, j & ((1ull << hi) - 1));
+        }
+    }
+}
+static void cardd_eq_split(const u64* xs, u32 nq, u32 h, u32 lo, u64* elo, u64* ehi) {
+    ONE_CALLER;
+    const u32 zn = h - 1;
+    std::vector<u64> zs((size_t)nq * zn + 1);
+    for (u32 q = 0; q < nq; q++) {
+        u64 z = zk::gmul(xs[q], xs[q]);
+        for (u32 b = 0; b < zn; b++) {
+            zs[(size_t)q * zn + b] = z;
+            z = zk::gmul(z, z);
+        }
+    }
+    u64* d = static_cast<u64*>(g_params.get(zs.size() * sizeof(u64)));
+    CK(cudaMemcpy(d, zs.data(), zs.size() * sizeof(u64), cudaMemcpyHostToDevice));
+    const u64 n = ((u64)nq << lo) + ((u64)nq << (zn - lo));
+    k_eq_split<<<grid_for(n, 256), 256>>>(d, nq, h, lo, elo, ehi);
+    CKL();
+}
+
+__global__ void k_planes(const u64* v, u64 n, u32 log, int8_t* out) {
+    GRID_STRIDE(i, n) {
+        int8_t d[8];
+        planes_of(v[i], d);
+        const u64 q = i >> log, m = i & ((1ull << log) - 1);
+        for (int p = 0; p < 8; p++) out[((q * 8 + p) << log) + m] = d[p];
+    }
+}
+static void cardd_planes(const u64* v, u64 n, u32 log, void* out) {
+    ONE_CALLER;
+    k_planes<<<grid_for(n, 256), 256>>>(v, n, log, static_cast<int8_t*>(out));
+    CKL();
+}
+
+// A block of k_rows_int8: RB_CHUNKS chunks of one column (2^(lo+1) entries each, 2^lo of each value of bit 0) times
+// RB_Q queries, in steps of RB_K entries of each half. Its 256 threads: thread (ci, ql, ph) sums for chunk ci and
+// query ql the products with planes 4 ph to 4 ph + 3, both halves, in 32 bits (at most 2^16 products of two bytes).
+constexpr u32 RB_CHUNKS = 16, RB_Q = 8, RB_K = 128;
+__global__ void __launch_bounds__(256) k_rows_int8(const int8_t* const* cols, u32 h, u32 lo, u32 nq,
+                                                   const int8_t* planes, const u64* ehi, u64* part) {
+    __shared__ u32 as[2 * RB_CHUNKS][RB_K / 4 + 1];
+    __shared__ u32 bs[RB_Q * 8][RB_K / 4 + 1];
+    __shared__ u64 red[RB_CHUNKS][RB_Q][2];
+    const u32 hi = h - 1 - lo;
+    const u64 M = 1ull << lo, nc = 1ull << hi;
+    const u64 cb = nc < RB_CHUNKS ? nc : RB_CHUNKS, groups = nc / cb;
+    const u64 c = blockIdx.x / groups, k0 = (blockIdx.x % groups) * cb;
+    const u32 q0 = blockIdx.y * RB_Q;
+    const u32 tid = threadIdx.x, ci = tid / 16, g = tid % 16, ql = g / 2, ph = g % 2;
+    const int8_t* col = cols[c];
+    int acc[2][4] = {{0, 0, 0, 0}, {0, 0, 0, 0}};
+    for (u64 m0 = 0; m0 < M; m0 += RB_K) {
+        const bool whole = m0 + RB_K <= M;
+        {
+            // R: chunk ca, the 16 bytes from 16 pa of the step's 256 (entries 8 pa to 8 pa + 7 of each half).
+            const u32 ca = tid / 16, pa = tid % 16;
+            u32 w[4] = {0, 0, 0, 0};
+            if (ca < cb) {
+                const int8_t* src = col + ((k0 + ca) << (lo + 1)) + 2 * m0 + 16 * pa;
+                if (whole) {
+                    for (int x = 0; x < 4; x++) w[x] = reinterpret_cast<const u32*>(src)[x];
+                } else {
+                    for (int x = 0; x < 16; x++)
+                        if (m0 + 8 * pa + x / 2 < M) w[x / 4] |= (u32)(uint8_t)src[x] << (8 * (x % 4));
+                }
+            }
+            as[2 * ca][2 * pa] = __byte_perm(w[0], w[1], 0x6420);
+            as[2 * ca][2 * pa + 1] = __byte_perm(w[2], w[3], 0x6420);
+            as[2 * ca + 1][2 * pa] = __byte_perm(w[0], w[1], 0x7531);
+            as[2 * ca + 1][2 * pa + 1] = __byte_perm(w[2], w[3], 0x7531);
+        }
+        {
+            // The planes: column cp (query q0 + cp / 8, plane cp % 8), the 32 bytes from 32 pb of the step's 128.
+            const u32 cp = tid / 4, pb = tid % 4, q = q0 + cp / 8, p = cp % 8;
+            for (int x = 0; x < 8; x++) {
+                u32 word = 0;
+                if (q < nq) {
+                    const int8_t* src = planes + (((u64)q * 8 + p) << lo) + m0 + 32 * pb + 4 * x;
+                    if (whole) {
+                        word = *reinterpret_cast<const u32*>(src);
+                    } else {
+                        for (int y = 0; y < 4; y++)
+                            if (m0 + 32 * pb + 4 * x + y < M) word |= (u32)(uint8_t)src[y] << (8 * y);
+                    }
+                }
+                bs[cp][8 * pb + x] = word;
+            }
+        }
+        __syncthreads();
+#pragma unroll 8
+        for (u32 w = 0; w < RB_K / 4; w++) {
+            const int a0 = (int)as[2 * ci][w], a1 = (int)as[2 * ci + 1][w];
+#pragma unroll
+            for (int j = 0; j < 4; j++) {
+                const int b = (int)bs[ql * 8 + ph * 4 + j][w];
+                acc[0][j] = __dp4a(a0, b, acc[0][j]);
+                acc[1][j] = __dp4a(a1, b, acc[1][j]);
+            }
+        }
+        __syncthreads();
+    }
+    // The four planes' sums to the field, then the neighbour's four (the query's other planes) added.
+    u64 v[2];
+    for (int t = 0; t < 2; t++) {
+        u64 s = 0;
+        for (int j = 0; j < 4; j++) s = zk::gadd(s, zk::gmul(of_int(acc[t][j]), 1ull << (8 * (ph * 4 + j))));
+        v[t] = zk::gadd(s, (u64)__shfl_down_sync(0xffffffffu, (unsigned long long)s, 1));
+    }
+    const u32 q = q0 + ql;
+    if (ph == 0)
+        for (int t = 0; t < 2; t++)
+            red[ci][ql][t] = (ci < cb && q < nq) ? zk::gmul(v[t], ehi[((u64)q << hi) + k0 + ci]) : 0;
+    __syncthreads();
+    if (tid < RB_Q * 2) {
+        const u32 qq = tid / 2, t = tid % 2;
+        u64 s = 0;
+        for (u32 x = 0; x < RB_CHUNKS; x++) s = zk::gadd(s, red[x][qq][t]);
+        if (q0 + qq < nq) part[((u64)blockIdx.x * nq + q0 + qq) * 2 + t] = s;
+    }
+}
+__global__ void k_rows_sum(const u64* part, u32 ncols, u64 groups, u32 nq, u64* sums) {
+    GRID_STRIDE(i, (u64)ncols * nq * 2) {
+        const u64 c = i / (2ull * nq), r = i % (2ull * nq);
+        u64 s = sums[i];
+        for (u64 g = 0; g < groups; g++) s = zk::gadd(s, part[(c * groups + g) * nq * 2 + r]);
+        sums[i] = s;
+    }
+}
+static void cardd_rows_int8(const void* const* cols, u32 ncols, u32 h, u32 lo, u32 nq, const void* planes,
+                            const u64* ehi, u64* sums) {
+    ONE_CALLER;
+    const u64 nc = 1ull << (h - 1 - lo), cb = nc < RB_CHUNKS ? nc : RB_CHUNKS, groups = nc / cb;
+    void* d = g_params.get((size_t)ncols * sizeof(void*));
+    CK(cudaMemcpy(d, cols, (size_t)ncols * sizeof(void*), cudaMemcpyHostToDevice));
+    u64* part = static_cast<u64*>(g_partials.get((size_t)ncols * groups * nq * 2 * sizeof(u64)));
+    k_rows_int8<<<dim3((unsigned)(ncols * groups), (nq + RB_Q - 1) / RB_Q), 256>>>(
+        static_cast<const int8_t* const*>(d), h, lo, nq, static_cast<const int8_t*>(planes), ehi, part);
+    CKL();
+    k_rows_sum<<<grid_for((u64)ncols * nq * 2, 256), 256>>>(part, ncols, groups, nq, sums);
+    CKL();
+}
+
+// A block: 4,096 entries of a piece of the side table and one query, the two halves' sums as one pair.
+__global__ void k_rows_side(const void* p, u32 es, u64 at, u64 n, u32 lo, u32 hi, const u64* elo, const u64* ehi,
+                            Gl2* part) {
+    const u64 q = blockIdx.y, from = (u64)blockIdx.x * 4096;
+    Gl2 acc[1] = {zk::e_zero()};
+    for (u64 i = from + threadIdx.x; i < n && i < from + 4096; i += blockDim.x) {
+        const u64 v = cell(p, es, i);
+        if (v == 0) continue;
+        const u64 pos = at + i, m = (pos >> 1) & ((1ull << lo) - 1), k = pos >> (lo + 1);
+        const u64 e = zk::gmul(v, zk::gmul(elo[(q << lo) + m], ehi[(q << hi) + k]));
+        if (pos & 1)
+            acc[0].c1 = zk::gadd(acc[0].c1, e);
+        else
+            acc[0].c0 = zk::gadd(acc[0].c0, e);
+    }
+    block_sum<1>(acc, &part[q * gridDim.x + blockIdx.x]);
+}
+__global__ void k_side_sum(const Gl2* part, u32 nb, u32 nq, u32 c, u64* sums) {
+    GRID_STRIDE(q, nq) {
+        Gl2 s = zk::e_zero();
+        for (u32 b = 0; b < nb; b++) s = zk::e_add(s, part[q * nb + b]);
+        u64* o = sums + ((u64)c * nq + q) * 2;
+        o[0] = zk::gadd(o[0], s.c0);
+        o[1] = zk::gadd(o[1], s.c1);
+    }
+}
+static void cardd_rows_side(const void* p, u32 es, u64 at, u64 n, u32 c, u32 h, u32 lo, u32 nq, const u64* elo,
+                            const u64* ehi, u64* sums) {
+    ONE_CALLER;
+    if (n == 0) return;
+    const u32 nb = (u32)((n + 4095) / 4096);
+    Gl2* part = static_cast<Gl2*>(g_partials.get((size_t)nb * nq * sizeof(Gl2)));
+    k_rows_side<<<dim3(nb, nq), 256>>>(p, es, at, n, lo, h - 1 - lo, elo, ehi, part);
+    CKL();
+    k_side_sum<<<grid_for(nq, 256), 256>>>(part, nb, nq, c, sums);
+    CKL();
+}
+
+// Milestone M38: the uses counted, added from domain to domain in the card's memory (api.h, add_words).
+__global__ void k_add_words(u64* dst, const u64* src, u64 n) {
+    GRID_STRIDE(i, n) dst[i] += src[i];
+}
+static void cardd_add_words(u64* dst, const u64* src, u64 n) {
+    ONE_CALLER;
+    if (n == 0) return;
+    k_add_words<<<grid_for(n, 256), 256>>>(dst, src, n);
+    CKL();
+}
+
 struct CollectParams {
     Kind kd;
     u32 n_in, has_ind;
@@ -937,6 +1245,15 @@ static CardTable make_card() {
     t.w_embed = cardd_w_embed;
     t.w_shifted = cardd_w_shifted;
     t.w_logits = cardd_w_logits;
+    t.pack = cardd_pack;
+    t.bind = cardd_bind;
+    t.fold_high = cardd_fold_high;
+    t.combine_int8 = cardd_combine_int8;
+    t.eq_split = cardd_eq_split;
+    t.planes = cardd_planes;
+    t.rows_int8 = cardd_rows_int8;
+    t.rows_side = cardd_rows_side;
+    t.add_words = cardd_add_words;
     return t;
 }
 

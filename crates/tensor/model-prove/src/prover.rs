@@ -33,7 +33,7 @@ use tensor_verify::tables::range_row;
 
 use crate::commit::{commit, Columns, Com, Segments, Whole};
 use crate::engine::{ArgIn, Cpu, Engine, Which, ZeroIn};
-use crate::product::{box_values, prove_product};
+use crate::product::box_values;
 use crate::store::{input, Reader, Store};
 use crate::witness::{Prepared, RData, Statement};
 use crate::zero::{Data, Input};
@@ -713,7 +713,7 @@ pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
     for (p, prod) in circ.products.iter().enumerate() {
         let (out, yv) = claims.y[p].clone().expect("each product's output is claimed by its domain");
         cx.w.mark(format!("product{p}"));
-        let (sb, av, bv) = prove_product(cx, circ, prod, &out, yv, cr, wr, pubs, strict);
+        let (sb, av, bv) = eng.product(cx, circ, prod, &out, yv, cr, wr, pubs, strict);
         if let Some(m) = cx.w.marks.iter_mut().rev().find(|m| m.0 == "product.values") {
             m.0 = format!("product{p}.values");
         }

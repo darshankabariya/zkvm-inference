@@ -26,25 +26,38 @@ struct Places {
     out_vars: Vec<u32>,
 }
 
-fn places(slots: &[Slot], k: u32, nb: u32) -> Places {
-    let mut fixed = 0usize;
-    let mut out_vars = Vec::new();
-    let mut out_pos = Vec::new();
-    let mut sb_pos: Vec<(usize, u32)> = Vec::new();
+/// The bits of an operand's places (milestone M38: an engine that binds the operand itself reads them): the fixed
+/// bits; each bit of `(s, b)` (`s` low, `k` of them) and the place's bit it goes to; each bit of the output's slots,
+/// in order, and the place's bit it goes to; and the output's variables those slots take.
+pub struct Bits {
+    pub fixed: u64,
+    pub xs: Vec<(u32, u32)>,
+    pub os: Vec<(u32, u32)>,
+    pub out_vars: Vec<u32>,
+}
+
+pub fn slot_bits(slots: &[Slot], k: u32) -> Bits {
+    let mut out = Bits { fixed: 0, xs: Vec::new(), os: Vec::new(), out_vars: Vec::new() };
     for (p, sl) in slots.iter().enumerate() {
+        let p = p as u32;
         match *sl {
-            Slot::S(i) => sb_pos.push((p, i)),
-            Slot::B(i) => sb_pos.push((p, k + i)),
+            Slot::S(i) => out.xs.push((i, p)),
+            Slot::B(i) => out.xs.push((k + i, p)),
             Slot::O(v) => {
-                out_vars.push(v);
-                out_pos.push(p);
+                out.os.push((out.os.len() as u32, p));
+                out.out_vars.push(v);
             }
-            Slot::Bit(b) => fixed |= (b as usize) << p,
+            Slot::Bit(b) => out.fixed |= (b as u64) << p,
         }
     }
-    let sb: Vec<usize> = (0..1usize << (k + nb)).map(|x| sb_pos.iter().fold(0, |acc, &(p, i)| acc | ((x >> i) & 1) << p)).collect();
-    let ob: Vec<usize> = (0..1usize << out_pos.len()).map(|x| out_pos.iter().enumerate().fold(0, |acc, (q, &p)| acc | ((x >> q) & 1) << p)).collect();
-    Places { fixed, sb, ob, out_vars }
+    out
+}
+
+fn places(slots: &[Slot], k: u32, nb: u32) -> Places {
+    let bits = slot_bits(slots, k);
+    let sb: Vec<usize> = (0..1usize << (k + nb)).map(|x| bits.xs.iter().fold(0, |acc, &(i, p)| acc | ((x >> i) & 1) << p)).collect();
+    let ob: Vec<usize> = (0..1usize << bits.os.len()).map(|x| bits.os.iter().fold(0, |acc, &(q, p)| acc | ((x >> q) & 1) << p)).collect();
+    Places { fixed: bits.fixed as usize, sb, ob, out_vars: bits.out_vars }
 }
 
 /// The operand `o` bound to `out` on its output slots: a vector over `k` summed then `nb` shared variables.
@@ -119,15 +132,36 @@ pub fn prove_product<P: Perm16>(
     circ: &Circuit<tensor_model::kinds::Kind>,
     prod: &Product,
     out: &[Gl2],
-    mut claim: Gl2,
+    claim: Gl2,
     cr: &Reader,
     wr: &Reader,
     pubs: &Publics,
     strict: bool,
 ) -> (Vec<Gl2>, Vec<Vec<Gl2>>, Vec<Vec<Gl2>>) {
     let (k, nb) = (prod.k, prod.nb());
-    let mut a = bind(circ, &prod.a, k, nb, out, cr, wr, pubs);
-    let mut b = bind(circ, &prod.b, k, nb, out, cr, wr, pubs);
+    let a = bind(circ, &prod.a, k, nb, out, cr, wr, pubs);
+    let b = bind(circ, &prod.b, k, nb, out, cr, wr, pubs);
+    let mut values = |r: Ref, col: &Col, boxes: &[usize], x: &[Gl2]| box_values(col, boxes, x, if matches!(r, Ref::C(_)) { cr } else { wr });
+    prove_bound(cx, circ, prod, out, claim, a, b, pubs, strict, &mut values)
+}
+
+/// [`prove_product`] from its operands bound ([`bind`]), the values of a column's live boxes at a point given by
+/// `values` (milestone M38: an engine that holds the cells binds the operands and gives the values itself).
+#[allow(clippy::too_many_arguments)]
+pub fn prove_bound<P: Perm16>(
+    cx: &mut Ctx<P>,
+    circ: &Circuit<tensor_model::kinds::Kind>,
+    prod: &Product,
+    out: &[Gl2],
+    mut claim: Gl2,
+    mut a: Vec<Gl2>,
+    mut b: Vec<Gl2>,
+    pubs: &Publics,
+    strict: bool,
+    values: &mut dyn FnMut(Ref, &Col, &[usize], &[Gl2]) -> Vec<Gl2>,
+) -> (Vec<Gl2>, Vec<Vec<Gl2>>, Vec<Vec<Gl2>>) {
+    let (k, nb) = (prod.k, prod.nb());
+    assert!(a.len() == 1 << (k + nb) && b.len() == a.len(), "the operands bound over the summed and shared variables");
     let mut e: Vec<Gl2> = if nb > 0 {
         let ob: Vec<Gl2> = prod.batch.iter().map(|&v| out[v as usize]).collect();
         let t = eq_table(&ob);
@@ -170,22 +204,15 @@ pub fn prove_product<P: Perm16>(
         assert!(claim == e[0].mul(a[0]).mul(b[0]), "prover: the last round of a product");
     }
     let (s, bt) = point.split_at(k as usize);
-    let values = |o: &Opd| -> Vec<Vec<Gl2>> {
+    let mut of = |o: &Opd| -> Vec<Vec<Gl2>> {
         let x = o.point(s, bt, out);
         let lives = circ.opd_boxes(o);
         match o {
-            Opd::Cols { parts, .. } => parts
-                .iter()
-                .zip(&lives)
-                .map(|(&(r, _), boxes)| {
-                    let rd = if matches!(r, Ref::C(_)) { cr } else { wr };
-                    box_values(circ.col(r), boxes, &x, rd)
-                })
-                .collect(),
+            Opd::Cols { parts, .. } => parts.iter().zip(&lives).map(|(&(r, _), boxes)| values(r, circ.col(r), boxes, &x)).collect(),
             Opd::Pub { .. } => Vec::new(),
         }
     };
-    let (av, bv) = (values(&prod.a), values(&prod.b));
+    let (av, bv) = (of(&prod.a), of(&prod.b));
     if strict {
         let va = tensor_model::verify::opd_value(circ, &prod.a, s, bt, out, &av, pubs);
         let vb = tensor_model::verify::opd_value(circ, &prod.b, s, bt, out, &bv, pubs);

@@ -46,12 +46,79 @@ ZK_HD bool collect_at(const Kind& kd, u32 n_in, const LIn* ins, const LIn* ind, 
     return collect(kd, v, T);
 }
 
-// Entry i of a vector of `es` bytes an entry (include/card/api.h): 8, the element; 4, a signed integer x of 32
-// bits standing for x mod g.
+// The element x mod g of a signed integer x.
+ZK_HD u64 of_int(int64_t x) { return x >= 0 ? (u64)x : zk::G - (u64)(-x); }
+
+// Milestone M38 (api.h, planes): the eight signed base-256 digits of e, an element of the field below g. Eight digits
+// in [-128, 127] give every integer from -128 (256^8 - 1) / 255 to 127 (256^8 - 1) / 255 = 0x7F7F7F7F7F7F7F7F. Up to
+// that bound the digits are e's; above it they are e - g's, whose size, at most g - 0x7F7F7F7F7F7F7F80 =
+// 0x8080807F80808081, has digits in [-127, 128], turned. Either way the digits times 256^p sum to e modulo g.
+ZK_HD void planes_of(u64 e, int8_t* d) {
+    const bool neg = e > 0x7F7F7F7F7F7F7F7Full;
+    u64 v = neg ? zk::G - e : e;
+    const u64 lo = neg ? 127 : 128;
+    for (int p = 0; p < 8; p++) {
+        const int64_t dd = (int64_t)((v + lo) & 255) - (int64_t)lo;
+        v = (v - (u64)dd) >> 8;
+        d[p] = (int8_t)(neg ? -dd : dd);
+    }
+}
+
+// Milestone M38 (api.h, eq_split): eq over `vars` variables at the points z[0..vars), entry m: the product of z[b] or
+// 1 - z[b] as bit b of m is 1 or 0.
+ZK_HD u64 eq_entry(const u64* z, u32 vars, u64 m) {
+    u64 acc = 1;
+    for (u32 b = 0; b < vars; b++) acc = zk::gmul(acc, ((m >> b) & 1) ? z[b] : zk::gsub(1, z[b]));
+    return acc;
+}
+
+// Entry i of a vector of values of one class, by the class's code `es` (include/card/api.h; milestone M38,
+// crates/tensor/model-prove/src/widths.rs): 8, the element; 4, a signed integer x of 32 bits standing for x mod g;
+// 3, a signed integer of 16 bits; 2, an unsigned one of 16 bits; 1, a signed one of 8 bits. Before M38 every
+// vector was of code 8 or 4.
 ZK_HD u64 cell(const void* v, u32 es, u64 i) {
-    if (es == 8) return (static_cast<const u64*>(v))[i];
-    int32_t x = (static_cast<const int32_t*>(v))[i];
-    return x >= 0 ? (u64)x : zk::G - (u64)(-(int64_t)x);
+    switch (es) {
+        case 8: return (static_cast<const u64*>(v))[i];
+        case 4: return of_int((static_cast<const int32_t*>(v))[i]);
+        case 3: return of_int((static_cast<const int16_t*>(v))[i]);
+        case 2: return (static_cast<const uint16_t*>(v))[i];
+        case 1: return of_int((static_cast<const int8_t*>(v))[i]);
+        default: return 0;
+    }
+}
+
+// Whether element x is an integer of the class of code `es` (widths.rs, `Class::fits`): -v stands as g - v.
+ZK_HD bool class_fits(u64 x, u32 es) {
+    switch (es) {
+        case 8: return true;
+        case 4: return x < (1ull << 31) || x >= zk::G - (1ull << 31);
+        case 3: return x < (1ull << 15) || x >= zk::G - (1ull << 15);
+        case 2: return x < (1ull << 16);
+        case 1: return x < (1ull << 7) || x >= zk::G - (1ull << 7);
+        default: return false;
+    }
+}
+
+// Writes element x, an integer of the class of code `es` (class_fits), as entry i of a vector of that class.
+ZK_HD void class_put(void* v, u32 es, u64 i, u64 x) {
+    int64_t s = x < (1ull << 63) ? (int64_t)x : -(int64_t)(zk::G - x);
+    switch (es) {
+        case 8: (static_cast<u64*>(v))[i] = x; return;
+        case 4: (static_cast<int32_t*>(v))[i] = (int32_t)s; return;
+        case 3: (static_cast<int16_t*>(v))[i] = (int16_t)s; return;
+        case 2: (static_cast<uint16_t*>(v))[i] = (uint16_t)x; return;
+        case 1: (static_cast<int8_t*>(v))[i] = (int8_t)s; return;
+        default: return;
+    }
+}
+
+// Entry i of `src` packed at the class of code `es` into `dst`: a value outside the class is written as zero, and
+// the caller counts it (the table's `pack`). Returns whether the value was of the class.
+ZK_HD bool pack_at(void* dst, const u64* src, u32 es, u64 i) {
+    u64 x = src[i];
+    bool ok = class_fits(x, es);
+    class_put(dst, es, i, ok ? x : 0);
+    return ok;
 }
 
 // The committed cells in the build's memory, and a column of them read through a map
@@ -110,6 +177,27 @@ ZK_HD u64 gather_at(const GatherParams& P, const GBox* boxes, u64 y) {
         u64 i = base;
         for (u32 q = 0; q < P.n_half; q++) i |= ((k >> q) & 1) << P.half[q];
         acc = zk::gadd(acc, place_get(P, boxes, i));
+    }
+    return acc;
+}
+
+// A product's operand bound to the output's point (api.h, CardBind; milestone M38; product.rs, `bind`).
+struct BindParams {
+    GatherParams g;
+    u32 n_oruns, n_o;
+    Run oruns[MAX_MAP_RUNS];
+    const u64* eq;
+    u64 coeff;
+};
+
+// The sum, over the settings o from o0 below 2^n_o in steps of `step`, of eq[o] times the column at the place of
+// (x, o): a part of entry x of the operand bound.
+ZK_HD Gl2 bind_sum(const BindParams& P, const GBox* boxes, u64 x, u64 o0, u64 step) {
+    u64 base = P.g.fixed | runs_of(P.g.runs, P.g.n_runs, x);
+    Gl2 acc = zk::e_zero();
+    for (u64 o = o0; o < (1ull << P.n_o); o += step) {
+        u64 v = place_get(P.g, boxes, base | runs_of(P.oruns, P.n_oruns, o));
+        if (v != 0) acc = zk::e_add(acc, zk::e_mul_base(Gl2{P.eq[2 * o], P.eq[2 * o + 1]}, v));
     }
     return acc;
 }

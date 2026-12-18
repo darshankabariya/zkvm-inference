@@ -21,6 +21,9 @@
 //! piece and at the sides'; since milestone M30 also on the three of Llama 3's (`tests/fixtures/llama3-synth-*.bin`,
 //! the same template in Llama 3's form). No security claim.
 //!
+//! Milestone M38: each table and each test once more with every value held at its class by form
+//! (`CardEngine::memory`, `tensor_model_prove::widths`): the proof is again the CPU prover's.
+//!
 //! Milestone M32: with `R`'s values read from the mapped weights file (`RData::llama3_mapped`, the way of a weights
 //! file above 2^30 bytes, Llama 3.2 1B's), the card's segments of `R` and the values of its boxes are made from the
 //! file, and the proof is again the CPU prover's, each table and each way, on two Llama-shaped models, one tied and
@@ -28,7 +31,7 @@
 use intgemma3_model::{greedy as gemma3_greedy, Model as GModel};
 use intllama3_model::{greedy as llama3_greedy, Model as LModel};
 use intgpt2_model::{greedy, Direct, Model};
-use tensor_card::engine::{CardEngine, Lay};
+use tensor_card::engine::{CardEngine, Lay, Memory};
 use tensor_card::trees::PIECE;
 use tensor_card::{profile, CPerm, Table};
 use tensor_model::circuit::PIECE_MAX;
@@ -99,6 +102,8 @@ struct Way {
     trees: Option<u32>,
     /// Whether the engine makes the witness too, where it has GPT-2's operations (milestone M36).
     witness: bool,
+    /// How the engine holds the request's values (milestone M38).
+    memory: Memory,
 }
 
 /// The leaves of a piece of the table's trees in the synthetic models' proofs, as a power of two: small, to cut the
@@ -106,14 +111,21 @@ struct Way {
 const CUT: u32 = if cfg!(feature = "cuda") { 6 } else { 3 };
 
 /// The ways of every test: milestone M22's three, and the trees made by the table's functions in pieces of 2^3
-/// leaves, which cut every tree but the smallest; then the witness made by them too.
-const WAYS: [Way; 5] = [
-    Way { name: "the host's layout", lay: Lay::Host, counts: false, trees: None, witness: false },
-    Way { name: "the card's layout", lay: Lay::Card, counts: false, trees: None, witness: false },
-    Way { name: "the card's layout and count", lay: Lay::Card, counts: true, trees: None, witness: false },
-    Way { name: "the card's layout, count and trees", lay: Lay::Card, counts: true, trees: Some(CUT), witness: false },
-    Way { name: "the card's layout, count, trees and witness", lay: Lay::Card, counts: true, trees: Some(CUT), witness: true },
+/// leaves, which cut every tree but the smallest; then the witness made by them too; then every value held at its
+/// class by form (milestone M38).
+const WAYS: [Way; 6] = [
+    Way { name: "the host's layout", lay: Lay::Host, counts: false, trees: None, witness: false, memory: Memory::Off },
+    Way { name: "the card's layout", lay: Lay::Card, counts: false, trees: None, witness: false, memory: Memory::Off },
+    Way { name: "the card's layout and count", lay: Lay::Card, counts: true, trees: None, witness: false, memory: Memory::Off },
+    Way { name: "the card's layout, count and trees", lay: Lay::Card, counts: true, trees: Some(CUT), witness: false, memory: Memory::Off },
+    Way { name: "the card's layout, count, trees and witness", lay: Lay::Card, counts: true, trees: Some(CUT), witness: true, memory: Memory::Off },
+    Way { name: "the card's layout, count, trees and witness, the memory of M38", lay: Lay::Card, counts: true, trees: Some(CUT), witness: true, memory: Memory::All },
 ];
+
+/// The most bytes the engine's buffers held in each run of [`compare`], by way, witness and proof, with the high mark
+/// under each scope (milestone M38). The counter is the process's: a figure is of one way alone only in a run of one
+/// test, as [`the_memory_of_m38_on_gpt2_at_16_and_16`] is.
+static PEAKS: std::sync::Mutex<Vec<(&'static str, u64, Vec<(&'static str, u64)>)>> = std::sync::Mutex::new(Vec::new());
 
 /// The stand-in permutation applied to every state of a slice (`tensor_prove::merkle::Many`): with it an engine
 /// makes its trees many states to a call (milestone M26).
@@ -156,7 +168,7 @@ fn same(bytes: &[u8], prompt: &[u32], r_len: usize, pieces: &[Option<u32>], hold
     let reply = greedy(&im, prompt, r_len, &mut Direct).expect("the greedy reply");
     let prepared = prepare(&im, &rd, prompt, &reply).expect("the witness holds");
     let recount = |eng: &mut CardEngine| prepare_with(&im, &rd, prompt, &reply, None, eng).expect("the witness holds");
-    compare(&prepared, &rd, &recount, pieces, holds, tables, ways, timed)
+    compare(&prepared, &rd, bytes.len(), &recount, pieces, holds, tables, ways, timed)
 }
 
 /// The sizes of a synthetic model of Gemma 3's integers from its file, as crates/tensor/model-prove's
@@ -215,7 +227,7 @@ fn same_llama3(bytes: &[u8], prompt: &[u32], r_len: usize, holds: &[Option<u32>]
         tensor_model_prove::rotary::prepare_llama_with(&lm, &rd, prompt, &reply, None, eng).expect("the witness holds")
     };
     let pieces = [None, Some(sides_piece(&prepared))];
-    compare(&prepared, &rd, &recount, &pieces, holds, tables, ways, None)
+    compare(&prepared, &rd, bytes.len(), &recount, &pieces, holds, tables, ways, None)
 }
 
 /// [`same`] for a model of Gemma 3's integers (milestone M29), at the smallest piece and at the sides', with the
@@ -231,14 +243,14 @@ fn same_gemma3(bytes: &[u8], prompt: &[u32], r_len: usize, holds: &[Option<u32>]
         tensor_model_prove::rotary::prepare_with(&gm, &rd, prompt, &reply, None, eng).expect("the witness holds")
     };
     let pieces = [None, Some(sides_piece(&prepared))];
-    compare(&prepared, &rd, &recount, &pieces, holds, tables, ways, None)
+    compare(&prepared, &rd, bytes.len(), &recount, &pieces, holds, tables, ways, None)
 }
 
 /// The CPU's proof of a request's witness and each table's, each of `ways`, compared word for word, at each piece
 /// (`None` the smallest) and each `hold`; a way that counts makes the witness again with the engine (`recount`),
 /// which must be the CPU's. `timed` names a table that is run once more with its functions timed.
 #[allow(clippy::too_many_arguments)]
-fn compare<M: Statement>(prepared: &Prepared<M>, rd: &RData, recount: &dyn Fn(&mut CardEngine) -> Prepared<M>,
+fn compare<M: Statement>(prepared: &Prepared<M>, rd: &RData, file_len: usize, recount: &dyn Fn(&mut CardEngine) -> Prepared<M>,
                          pieces: &[Option<u32>], holds: &[Option<u32>], tables: &[(&'static str, &'static Table)],
                          ways: &[Way], timed: Option<&'static str>) -> usize {
     let (p_len, r_len) = (prepared.prompt.len(), prepared.reply.len());
@@ -260,10 +272,10 @@ fn compare<M: Statement>(prepared: &Prepared<M>, rd: &RData, recount: &dyn Fn(&m
                 }
                 if timed == Some(name) {
                     profile::wait(true);
-                    runs.push((name, profile::timed(t), Way { name: "every function timed", ..WAYS[4] }));
+                    runs.push((name, profile::timed(t), Way { name: "every function timed", ..WAYS[5] }));
                 }
             }
-            for (name, t, Way { name: way, lay, counts, trees, witness: made }) in runs {
+            for (name, t, Way { name: way, lay, counts, trees, witness: made, memory }) in runs {
                 // Shown when the test fails: the run that did.
                 println!("the {name}'s table, {way}: {p_len} + {r_len} tokens, piece {piece:?}, hold {hold:?}");
                 // The card's layout with the trees made many states to a call, the host's a state at a time: both
@@ -275,6 +287,10 @@ fn compare<M: Statement>(prepared: &Prepared<M>, rd: &RData, recount: &dyn Fn(&m
                 if made {
                     eng = eng.witness_on_table();
                 }
+                if memory != Memory::Off {
+                    eng = eng.memory(memory);
+                }
+                tensor_card::engine::bufs_reset();
                 let own;
                 let witness = if counts {
                     own = recount(&mut eng);
@@ -295,6 +311,14 @@ fn compare<M: Statement>(prepared: &Prepared<M>, rd: &RData, recount: &dyn Fn(&m
                 }
                 assert_eq!(cpu.marks, got.marks, "the marks");
                 assert_eq!(cpu.c, got.c, "the request's root");
+                PEAKS.lock().unwrap_or_else(|e| e.into_inner()).push((way, tensor_card::engine::bufs_peak(), tensor_card::engine::bufs_by_scope()));
+                if memory == Memory::All {
+                    // Milestone M38: R's copy holds the file's int8 entries, its side table the header's 16 words and
+                    // the int32 entries: with the header's 64 bytes, every byte of the weights file.
+                    let (copy, int8, side) = eng.r_held().expect("R's copy is made");
+                    println!("R_COPY bytes {copy} int8 {int8} side {side}");
+                    assert_eq!(64 + 4 * (side - 16) + int8, file_len as u64, "the {name}'s table: R's copy and side table are the file's bytes");
+                }
                 compared += 1;
             }
         }
@@ -323,9 +347,10 @@ fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_models() {
     }
     assert_eq!(n, 12 * (WAYS.len() * tables().len() + 1), "every request, piece, hold, table and way compared");
     let report = profile::report();
-    for f in ["gather_in", "collect", "zero_round", "leaves", "encode", "tree_rows", "tree_pairs", "tree_nodes"] {
+    for f in ["gather_in", "collect", "zero_round", "leaves", "encode", "tree_rows", "tree_pairs", "tree_nodes", "pack", "bind"] {
         assert!(report.iter().any(|r| r.1 == f && r.2 > 0), "the timed table counted calls of {f}");
     }
+    assert!(report.iter().any(|r| r.0 == "products" && r.1 == "bind"), "the operands bound under the products' scope");
     assert!(report.iter().all(|r| profile::SCOPES.contains(&r.0)), "each under a scope");
 }
 
@@ -385,7 +410,7 @@ fn the_tables_passes_give_the_cpus_proof_with_r_from_the_mapped_file() {
             tensor_model_prove::rotary::prepare_llama_with(lm, &rd, &prompt, &reply, None, eng).expect("the witness holds")
         };
         let pieces = [None, Some(sides_piece(&prepared))];
-        n += compare(&prepared, &rd, &recount, &pieces, &[None, Some(2)], &tables(), &WAYS, None);
+        n += compare(&prepared, &rd, bytes.len(), &recount, &pieces, &[None, Some(2)], &tables(), &WAYS, None);
     }
     assert_eq!(n, requests.len() * 2 * 2 * WAYS.len() * tables().len(), "every request, piece, hold, table and way compared");
 }
@@ -410,10 +435,42 @@ fn the_tables_passes_give_the_cpus_proof_on_gpt2_at_16_and_16() {
     let ts: Vec<(&'static str, &'static Table)> =
         tables().into_iter().filter(|&(name, _)| !cfg!(feature = "cuda") || name == "card").collect();
     // The host's layout as milestone M20 ran it, and the card's with its count: the second holds the first's reads.
-    // The trees of the table in pieces of the size a run takes.
-    let ways = [WAYS[0], WAYS[2], Way { trees: Some(PIECE), ..WAYS[4] }];
+    // The trees of the table in pieces of the size a run takes; with the memory of M38 too.
+    let ways = [WAYS[0], WAYS[2], Way { trees: Some(PIECE), ..WAYS[4] }, Way { trees: Some(PIECE), ..WAYS[5] }];
     let n = same(&bytes, &prompt, reply.len(), &[Some(22)], &[None], &ts, &ways, None);
     assert_eq!(n, ways.len() * ts.len());
+}
+
+/// Milestone M38: what the engine's buffers hold at once on GPT-2 124M's request of 16 + 16 tokens at a piece of 2^22,
+/// M36's way and M38's, the trees in pieces of 2^22: each way's high mark and the high mark under each scope, for the
+/// census by form (`tensor model-memory-form`). Ignored: the counter is the process's, so the figures are of one way
+/// alone only when this test runs by itself (`cargo test --release --test engine -- --ignored --exact
+/// the_memory_of_m38_on_gpt2_at_16_and_16 --nocapture`).
+#[test]
+#[ignore]
+fn the_memory_of_m38_on_gpt2_at_16_and_16() {
+    let _turn = turn();
+    let path = format!("{}/out/gpt2-int.bin", root());
+    let Ok(bytes) = std::fs::read(&path) else {
+        eprintln!("skipped: no {path}");
+        return;
+    };
+    let req = std::fs::read_to_string(format!("{}/tests/requests/gpt2-16x16.txt", root())).expect("the request file");
+    let (prompt, reply) = request(&req);
+    let ts: Vec<(&'static str, &'static Table)> = tables().into_iter().filter(|&(name, _)| name == if cfg!(feature = "cuda") { "card" } else { "host" }).collect();
+    let ways = [Way { trees: Some(PIECE), ..WAYS[4] }, Way { trees: Some(PIECE), ..WAYS[5] }];
+    PEAKS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    let n = same(&bytes, &prompt, reply.len(), &[Some(22)], &[None], &ts, &ways, None);
+    assert_eq!(n, ways.len() * ts.len());
+    let peaks = PEAKS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    for (way, b, scopes) in &peaks {
+        println!("BUFS_PEAK {b} {way}");
+        for (scope, sb) in scopes {
+            println!("BUFS_SCOPE {sb} {scope}: {way}");
+        }
+    }
+    let of = |name: &str| peaks.iter().find(|p| p.0 == name).map(|p| p.1).expect("the way's run");
+    assert!(of(WAYS[5].name) < of(WAYS[4].name), "the memory of M38 holds less at once than M36's way: {peaks:?}");
 }
 
 /// The prompt and the reply of a request file: its lines `prompt` and `reply`, token ids separated by spaces (as

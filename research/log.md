@@ -4402,3 +4402,45 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); Llama 3.2 1B and Llama 3.1 8B are
   Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs
   `scripts/m10-setup.sh` or `scripts/m30-setup.sh` is bound by them. No security claim.
+
+## 18 Dec 2026: milestone M38, first part: the card's memory by form
+
+- **What changed.** The card's engine (`crates/tensor-card`) can hold a request's proof in less memory, with the same
+  proof word for word (`Memory::All`; nothing switches it on yet, and no card has run it). Every cell of the request
+  is held at its class by form, a byte, two, four or a whole word, by its kind and column
+  (`crates/tensor/model-prove/src/widths.rs`); a value outside its class is a problem of the witness, reported with
+  its segment, its domain's kind and its column, never cut short. `R` is held as the weights file's int8 entries and a side table of the header's words and the
+  int32 entries. The products' operands are bound on the card; the batching runs in two passes over claim tables; the
+  request's columns are made again from the cells where the batching and the openings read them, and are never held
+  whole; `R`'s queried rows are int8 products on the card (`__dp4a`, declared in the laptop's stand-in header too);
+  the counts of the tables' rows stay on the card through the witness. Every new buffer is one of the engine's
+  `Buf`s, which `bufs_peak` counts. The guest program is M37's, unchanged, and so are `R` and every proof's bytes.
+- **Why.** The memory a request's proof takes on one card bounds the largest model a card proves alone; M32 found the
+  engine's peak of Llama 3.2 1B's full request at 81,151 MB on an H200 (measured, `research/runs/M32-h200.md`).
+- **What was held** (on the laptop, the host's build of the card's passes, 0 GPU-hours). Every test of
+  `crates/tensor-card`, among them `tests/engine.rs`'s proofs of the synthetic models of the three templates and of
+  GPT-2 124M's request of 16 + 16 tokens at a piece of 2^22 with the new way beside M36's, each equal word for word
+  to the CPU prover's, at holds of 26 and 2 on the synthetic models; `tests/classes.rs` (a class's values packed as
+  they are, a value outside its class refused with its kind and column, the products' operands bound on the table
+  equal to the CPU's, `R`'s copy and side table the weights file's bytes) and `tests/rows.rs` (`R`'s rows by int8
+  products equal to the encoded columns' symbols, its combined column from the copy).
+- **What was counted** (`research/runs/M38-census.md`, `scripts/m38-census.sh`, `model/m38_census.py`). `tensor
+  model-memory-form` counts the engine's buffers phase by phase from a description and the request's size alone. On
+  GPT-2 124M's request of 16 + 16 tokens, the trees and the witness the card's table's, its peak is 1.00002 of the
+  engine's own count, 3,694,232,168 bytes (the margin of 5 % stated before the count was measured; derived beside
+  measured), and the new way holds 0.592 of M36's at once (measured). At 512 + 512 tokens and a piece of 2^28, every
+  block held, the engine's peak is 26.4 GB for GPT-2 124M, 29.4 GB for Gemma 3 270M, 47.6 GB for Llama 3.2 1B and
+  110.6 GB for Llama 3.1 8B, the lookup arguments the largest phase but in Gemma 3 270M's; a cell takes 2.05 to 2.12
+  bytes (derived). With the process's own memory on the card, 9.1 GB, and SP1's server beside it, 28.6 GB (derived
+  from M32's and M36's samples, each at the largest the records give), the first three are under a line of 132.1 GB;
+  Llama 3.1 8B's is 148.2 GB, above 140,000 MiB, and 119.6 GB without SP1's server beside; with it beside, 24 of 32
+  blocks held would bring it under the line (projected: holding fewer blocks is the second part's).
+- **Not known.** The new code's time and its memory on a card: the card's build was checked by clang's syntax check
+  only. SP1's server's memory beside a guest larger than GPT-2 124M's. The census leaves out what the card's table
+  makes itself and the buffers of the table's witness.
+- **The documents.** `research/runs/M38-census.md`, `scripts/m38-census.sh`, `model/m38_census.py` with
+  `tests/stage4/test_m38_census.py` (in steps 1 and 9 of `scripts/test-all.sh`); `docs/07-stage4-build-b.md`,
+  section 19; `CHANGELOG.md`, `BUILDING.md`, `crates/README.md`, `CLAUDE.md`. Gemma 3 270M is Google's model,
+  released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); Llama 3.2 1B and Llama 3.1 8B are Meta's
+  models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs
+  `scripts/m10-setup.sh` or `scripts/m30-setup.sh` is bound by them. No security claim.

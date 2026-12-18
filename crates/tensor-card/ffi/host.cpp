@@ -31,12 +31,8 @@ static void put2(u64* w, size_t k, Gl2 x) {
 static Gl2* ext(u64* p) { return reinterpret_cast<Gl2*>(p); }
 static const Gl2* ext(const u64* p) { return reinterpret_cast<const Gl2*>(p); }
 
-// Entry i of a column of `es` bytes an entry (include/card/api.h): a signed word of 4 bytes stands for x mod g.
-static u64 ld(const void* v, u32 es, u64 i) {
-    if (es == 8) return (static_cast<const u64*>(v))[i];
-    int32_t x = (static_cast<const int32_t*>(v))[i];
-    return x >= 0 ? (u64)x : zk::G - (u64)(-(int64_t)x);
-}
+// Entry i of a column of the class of code `es` (include/card/api.h; include/card/passes.cuh, `cell`).
+static u64 ld(const void* v, u32 es, u64 i) { return cell(v, es, i); }
 
 static_assert(sizeof(CardZIn) == sizeof(ZIn), "CardZIn is card::ZIn");
 static_assert(sizeof(CardLIn) == sizeof(LIn), "CardLIn is card::LIn");
@@ -116,6 +112,14 @@ static u32 cardh_narrow(u32* dst, const u64* src, u64 n) {
         if (!(src[i] < (1ull << 31) || src[i] >= zk::G - (1ull << 31))) return 0;
     for (u64 i = 0; i < n; i++) dst[i] = src[i] < (1ull << 31) ? (u32)src[i] : (u32)(-(int64_t)(zk::G - src[i]));
     return 1;
+}
+
+// Milestone M38: n elements packed at the class of code `es` (include/card/passes.cuh, `pack_at`); the number of
+// values outside it, each written as zero.
+static u64 cardh_pack(void* dst, const u64* src, u32 es, u64 n) {
+    u64 bad = 0;
+    for (u64 i = 0; i < n; i++) bad += pack_at(dst, src, es, i) ? 0 : 1;
+    return bad;
 }
 
 static void cardh_sha_init(u32* states, u64 n) {
@@ -318,6 +322,140 @@ static void par(u64 n, u64 least, const F& f) {
     for (auto& t : all) t.join();
 }
 
+// Milestone M38: a product's operand bound to the output's point (include/card/passes.cuh, `bind_sum`), the indices on
+// the machine's threads, each writing its own entry.
+static void cardh_bind(const CardBind* b, const CardBox* boxes, u64 n, u64* out) {
+    const BindParams* P = reinterpret_cast<const BindParams*>(b);
+    const GBox* bx = reinterpret_cast<const GBox*>(boxes);
+    Gl2* o = reinterpret_cast<Gl2*>(out);
+    u64 least = std::max<u64>(1, (1ull << 12) >> std::min<u32>(P->n_o, 12));
+    par(n, least, [&](u64 x) { o[x] = zk::e_add(o[x], zk::e_mul_base(bind_sum(*P, bx, x, 0, 1), P->coeff)); });
+}
+
+// Milestone M38: a segment folded on its high variables (api.h, fold_high), the entries y on the machine's threads.
+static void cardh_fold_high(const void* col, u32 es, u64 off, u32 j, u32 log, const u64* eq, u64* out) {
+    u64 ny = 1ull << j, nz = 1ull << (log - j);
+    const Gl2* e = reinterpret_cast<const Gl2*>(eq);
+    Gl2* o = reinterpret_cast<Gl2*>(out);
+    u64 least = std::max<u64>(1, (1ull << 12) >> std::min<u32>(log - j, 12));
+    par(ny, least, [&](u64 y) {
+        Gl2 acc = zk::e_zero();
+        for (u64 z = 0; z < nz; z++) {
+            u64 v = ld(col, es, off + y + (z << j));
+            if (v != 0) acc = zk::e_add(acc, zk::e_mul_base(e[z], v));
+        }
+        o[y] = acc;
+    });
+}
+
+// Milestone M38: R's combined column from its int8 copy (api.h, combine_int8), the entries on the machine's threads.
+static void cardh_combine_int8(u64* g, const void* const* cols, u32 ncols, u64 n, const u64* k) {
+    Gl2* gg = reinterpret_cast<Gl2*>(g);
+    const Gl2* kk = reinterpret_cast<const Gl2*>(k);
+    par(n, 1ull << 12, [&](u64 i) {
+        Gl2 acc = gg[i];
+        for (u32 c = 0; c < ncols; c++) {
+            int v = static_cast<const int8_t*>(cols[c])[i];
+            if (v != 0) acc = zk::e_add(acc, zk::e_mul_base(kk[c], of_int(v)));
+        }
+        gg[i] = acc;
+    });
+}
+
+// Milestone M38: R's queried rows by int8 products (api.h, eq_split, planes, rows_int8, rows_side): the card's
+// arithmetic, its sums of int8 products in 32 bits, on the machine's threads.
+static void cardh_eq_split(const u64* xs, u32 nq, u32 h, u32 lo, u64* elo, u64* ehi) {
+    const u32 zn = h - 1, hi = zn - lo;
+    std::vector<u64> zs((size_t)nq * zn + 1);
+    for (u32 q = 0; q < nq; q++) {
+        u64 z = zk::gmul(xs[q], xs[q]);
+        for (u32 b = 0; b < zn; b++) {
+            zs[(size_t)q * zn + b] = z;
+            z = zk::gmul(z, z);
+        }
+    }
+    const u64 nlo = (u64)nq << lo, nhi = (u64)nq << hi;
+    par(nlo + nhi, 1ull << 12, [&](u64 i) {
+        if (i < nlo) {
+            elo[i] = eq_entry(zs.data() + (i >> lo) * zn, lo, i & ((1ull << lo) - 1));
+        } else {
+            const u64 j = i - nlo;
+            ehi[j] = eq_entry(zs.data() + (j >> hi) * zn + lo, hi, j & ((1ull << hi) - 1));
+        }
+    });
+}
+
+static void cardh_planes(const u64* v, u64 n, u32 log, void* out) {
+    int8_t* o = static_cast<int8_t*>(out);
+    par(n, 1ull << 12, [&](u64 i) {
+        int8_t d[8];
+        planes_of(v[i], d);
+        const u64 q = i >> log, m = i & ((1ull << log) - 1);
+        for (int p = 0; p < 8; p++) o[((q * 8 + p) << log) + m] = d[p];
+    });
+}
+
+static void cardh_rows_int8(const void* const* cols, u32 ncols, u32 h, u32 lo, u32 nq, const void* planes,
+                            const u64* ehi, u64* sums) {
+    const u32 hi = h - 1 - lo;
+    const u64 M = 1ull << lo, nc = 1ull << hi, chunks = (u64)ncols * nc;
+    const int8_t* pl = static_cast<const int8_t*>(planes);
+    std::vector<u64> part(chunks * nq * 2);
+    par(chunks, 1, [&](u64 ck) {
+        const u64 c = ck / nc, k = ck % nc;
+        const int8_t* r = static_cast<const int8_t*>(cols[c]) + (k << (lo + 1));
+        std::vector<int8_t> h0(M), h1(M);
+        for (u64 m = 0; m < M; m++) {
+            h0[m] = r[2 * m];
+            h1[m] = r[2 * m + 1];
+        }
+        for (u32 q = 0; q < nq; q++) {
+            u64 s0 = 0, s1 = 0;
+            for (u32 p = 0; p < 8; p++) {
+                const int8_t* b = pl + (((u64)q * 8 + p) << lo);
+                int32_t d0 = 0, d1 = 0;
+                for (u64 m = 0; m < M; m++) {
+                    d0 += (int32_t)h0[m] * (int32_t)b[m];
+                    d1 += (int32_t)h1[m] * (int32_t)b[m];
+                }
+                s0 = zk::gadd(s0, zk::gmul(of_int(d0), 1ull << (8 * p)));
+                s1 = zk::gadd(s1, zk::gmul(of_int(d1), 1ull << (8 * p)));
+            }
+            const u64 e = ehi[((u64)q << hi) + k];
+            part[(ck * nq + q) * 2] = zk::gmul(s0, e);
+            part[(ck * nq + q) * 2 + 1] = zk::gmul(s1, e);
+        }
+    });
+    par((u64)ncols * nq * 2, 1ull << 10, [&](u64 i) {
+        const u64 c = i / (2ull * nq), r = i % (2ull * nq);
+        u64 s = sums[i];
+        for (u64 k = 0; k < nc; k++) s = zk::gadd(s, part[(c * nc + k) * nq * 2 + r]);
+        sums[i] = s;
+    });
+}
+
+static void cardh_rows_side(const void* p, u32 es, u64 at, u64 n, u32 c, u32 h, u32 lo, u32 nq, const u64* elo,
+                            const u64* ehi, u64* sums) {
+    const u32 hi = h - 1 - lo;
+    par(nq, 1, [&](u64 q) {
+        u64 s[2] = {0, 0};
+        for (u64 i = 0; i < n; i++) {
+            const u64 v = cell(p, es, i);
+            if (v == 0) continue;
+            const u64 pos = at + i, m = (pos >> 1) & ((1ull << lo) - 1), k = pos >> (lo + 1);
+            s[pos & 1] = zk::gadd(s[pos & 1], zk::gmul(v, zk::gmul(elo[(q << lo) + m], ehi[(q << hi) + k])));
+        }
+        u64* o = sums + ((u64)c * nq + q) * 2;
+        o[0] = zk::gadd(o[0], s[0]);
+        o[1] = zk::gadd(o[1], s[1]);
+    });
+}
+
+// Milestone M38: the uses counted, added from domain to domain (api.h, add_words).
+static void cardh_add_words(u64* dst, const u64* src, u64 n) {
+    par(n, 1ull << 14, [&](u64 i) { dst[i] += src[i]; });
+}
+
 // The Merkle trees (milestone M36): `run` is given the permutation that `perm` names.
 struct HostPerm {
     const PermConsts* k;
@@ -422,6 +560,15 @@ static CardTable make_host() {
     t.w_embed = cardh_w_embed;
     t.w_shifted = cardh_w_shifted;
     t.w_logits = cardh_w_logits;
+    t.pack = cardh_pack;
+    t.bind = cardh_bind;
+    t.fold_high = cardh_fold_high;
+    t.combine_int8 = cardh_combine_int8;
+    t.eq_split = cardh_eq_split;
+    t.planes = cardh_planes;
+    t.rows_int8 = cardh_rows_int8;
+    t.rows_side = cardh_rows_side;
+    t.add_words = cardh_add_words;
     return t;
 }
 

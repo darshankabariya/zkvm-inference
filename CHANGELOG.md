@@ -5,6 +5,15 @@ all, milestone by milestone.
 
 ## Not released
 
+- **The card's memory by form, first part** (milestone M38, 18 Dec 2026; `research/runs/M38-census.md`,
+  `docs/07-stage4-build-b.md`, section 19). The card's engine can hold every cell of a request at its class by form, a
+  byte, two, four or a whole word (`crates/tensor/model-prove/src/widths.rs`), `R` as the weights file's int8 entries
+  and a side table, and make the request's columns again where they are read, with the same proof word for word on
+  the laptop's host build of the card's passes; nothing switches it on yet, and no card has run it. `tensor
+  model-memory-form` counts its buffers from a description: on GPT-2 124M's request of 16 + 16 tokens 1.00002 of the
+  engine's own count, which is 0.592 of M36's way; at 512 + 512 tokens the engine's peak is 26.4 GB for GPT-2 124M,
+  29.4 GB for Gemma 3 270M, 47.6 GB for Llama 3.2 1B and 110.6 GB for Llama 3.1 8B (derived). The guest program, `R`
+  and every proof's bytes are as they were. New: `scripts/m38-census.sh`, `model/m38_census.py`.
 - **The request laid out block by block; the program recorded again** (milestone M37, 18 Dec 2026;
   `research/runs/M37-general.md`, `research/runs/M37-layout.md`, `docs/07-stage4-build-b.md`, section 18). The
   request's columns are laid out a part at a time: the embedding's, one part a block of the model, the head's, and
