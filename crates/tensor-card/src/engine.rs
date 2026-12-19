@@ -53,7 +53,7 @@ use crate::profile;
 use crate::trees::{checked, host_tree, Folded, Read, PIECE};
 use crate::lwitness::{LBlocks, LTables};
 use crate::witness::{Blocks, Layer, Maker};
-use crate::{card_kind, CBind, CBox, CChunk, CCounts, CGather, CLIn, CPerm, CRun, CSeg, CZIn, Table, MAX_BOX_RUNS, MAX_MAP_RUNS};
+use crate::{card_kind, CBind, CBox, CCClaim, CCTab, CCUnit, CChunk, CCounts, CGather, CLIn, CPerm, CRun, CSeg, CZIn, Table, MAX_BOX_RUNS, MAX_MAP_RUNS};
 
 /// The most inputs of a domain, and leaves of an index, that `include/card/passes.cuh` holds.
 const MAX_IN: usize = 96;
@@ -208,6 +208,109 @@ fn words(v: &[Gl]) -> &[u64] {
 /// Elements of the extension as two words each.
 fn flat(v: &[Gl2]) -> Vec<u64> {
     v.iter().flat_map(|x| x.0).collect()
+}
+
+/// A claimed column's units of the claims' tables of a batching at `j` (milestone M41; [`CardEngine::claim_tables`],
+/// include/card/batching.cuh): a claim on a segment of at least 2^j entries is a unit; the claims on shorter segments
+/// share a unit a block of 2^j entries; in the order of `segs`, a block where its first claim is. A unit's sums are cut
+/// into 2^q tiles of at most 2^`tile_log(j)` entries; eq at its coordinates j and above is made as two tables, over
+/// its first k / 2 coordinates and over the others.
+pub struct ColumnUnits {
+    pub units: Vec<CCUnit>,
+    pub claims: Vec<CCClaim>,
+    pub coords: Vec<u64>,
+    /// Each tile's unit, in the column's own count.
+    pub tiles: Vec<u32>,
+    /// The entries of the extension of every unit's two tables.
+    pub tab_len: usize,
+}
+
+impl ColumnUnits {
+    /// The most entries of a tile at `j`: 2^16, and 2^8 values of z for each of 2^j entries of a table when that is more.
+    pub fn tile_log(j: u32) -> u32 {
+        (j + 8).max(16)
+    }
+
+    /// The units of a column's claims at `j`.
+    pub fn count(segs: &[SegClaims], j: u32) -> usize {
+        let long: usize = segs.iter().filter(|((_, log), _)| *log >= j).map(|(_, list)| list.len()).sum();
+        let blocks: BTreeSet<usize> = segs.iter().filter(|((_, log), _)| *log < j).map(|((off, _), _)| off >> j).collect();
+        long + blocks.len()
+    }
+
+    /// The units of the claims `segs` of the column that starts at entry `first` of the vector, the first of them unit
+    /// `u0` of the batching.
+    pub fn new(segs: &[SegClaims], first: usize, j: u32, u0: usize) -> ColumnUnits {
+        let tile_log = Self::tile_log(j);
+        let mut units: Vec<CCUnit> = Vec::new();
+        let mut of_unit: Vec<Vec<CCClaim>> = Vec::new();
+        let mut coords: Vec<u64> = Vec::new();
+        let mut blocks: BTreeMap<usize, usize> = BTreeMap::new();
+        let unit = |units: &mut Vec<CCUnit>, of_unit: &mut Vec<Vec<CCClaim>>, off: usize, log: u32, coord: usize| {
+            let k = log - j;
+            let q = log.saturating_sub(tile_log).min(k);
+            units.push(CCUnit { off: off as u64, at: (u0 + units.len()) as u64, k, m: k / 2, q, coord: coord as u32, ..Default::default() });
+            of_unit.push(Vec::new());
+            units.len() - 1
+        };
+        for ((off, log), list) in segs {
+            let rel = off - first;
+            if *log >= j {
+                for (p, point) in list {
+                    let k = unit(&mut units, &mut of_unit, rel, *log, coords.len() / 2);
+                    coords.extend(flat(&point[j as usize..]));
+                    of_unit[k].push(CCClaim { p: p.0, rel: 0, vars: j, coord: (coords.len() / 2) as u32, pad: 0 });
+                    coords.extend(flat(&point[..j as usize]));
+                }
+            } else {
+                let b = rel >> j;
+                let k = match blocks.get(&b) {
+                    Some(&k) => k,
+                    None => {
+                        let k = unit(&mut units, &mut of_unit, b << j, j, 0);
+                        blocks.insert(b, k);
+                        k
+                    }
+                };
+                for (p, point) in list {
+                    of_unit[k].push(CCClaim { p: p.0, rel: (rel & ((1usize << j) - 1)) as u32, vars: *log, coord: (coords.len() / 2) as u32, pad: 0 });
+                    coords.extend(flat(point));
+                }
+            }
+        }
+        let (mut claims, mut tiles, mut tab_len) = (Vec::new(), Vec::new(), 0usize);
+        for (k, (un, list)) in units.iter_mut().zip(of_unit).enumerate() {
+            un.claim = claims.len() as u32;
+            un.n_claims = list.len() as u32;
+            claims.extend(list);
+            un.tab = tab_len as u64;
+            tab_len += (1usize << un.m) + (1usize << (un.k - un.m));
+            un.tile = tiles.len() as u32;
+            tiles.extend(core::iter::repeat(k as u32).take(1usize << un.q));
+        }
+        ColumnUnits { units, claims, coords, tiles, tab_len }
+    }
+
+    /// The descriptions as words, in one buffer: the units, the claims, the coordinates, the tiles (two to a word); and
+    /// where each starts, in words.
+    pub fn words(&self) -> (Vec<u64>, [usize; 4]) {
+        const _: () = assert!(core::mem::size_of::<CCUnit>() == 56 && core::mem::size_of::<CCClaim>() == 32, "seven words and four");
+        let mut w: Vec<u64> = Vec::with_capacity(7 * self.units.len() + 4 * self.claims.len() + self.coords.len() + self.tiles.len().div_ceil(2));
+        let at0 = w.len();
+        for u in &self.units {
+            w.extend([u.off, u.tab, u.at, u.k as u64 | (u.m as u64) << 32, u.tile as u64 | (u.q as u64) << 32, u.claim as u64 | (u.n_claims as u64) << 32]);
+            w.push(u.coord as u64 | (u.pad as u64) << 32);
+        }
+        let at1 = w.len();
+        for c in &self.claims {
+            w.extend([c.p[0], c.p[1], c.rel as u64 | (c.vars as u64) << 32, c.coord as u64 | (c.pad as u64) << 32]);
+        }
+        let at2 = w.len();
+        w.extend_from_slice(&self.coords);
+        let at3 = w.len();
+        w.extend(self.tiles.chunks(2).map(|p| p[0] as u64 | (p.get(1).copied().unwrap_or(0) as u64) << 32));
+        (w, [at0, at1, at2, at3])
+    }
 }
 
 fn sums(w: &[u64]) -> Vec<Gl2> {
@@ -1732,66 +1835,54 @@ impl CardEngine {
 
     /// Pass 1 of the batching (milestone M38; commit.rs, `batch`): its first `j` rounds read only each claim's table
     /// of 2^j entries and its weights there, side by side, a unit after another. A claim on a segment of at least 2^j
-    /// entries: the segment folded on its variables j and above by eq at the point's coordinates there
-    /// (`fold_high`), and eq at its first j coordinates times its power of lambda. The claims on shorter segments: each
-    /// aligned block of 2^j entries of a column that holds one, and their weights in it. A round's sums are then
-    /// commit.rs's, summed in another order. Returns the tables, the weights and the units.
+    /// entries: the segment folded on its variables j and above by eq at the point's coordinates there, and eq at its
+    /// first j coordinates times its power of lambda. The claims on shorter segments: each aligned block of 2^j entries
+    /// of a column that holds one, and their weights in it. A round's sums are then commit.rs's, summed in another
+    /// order. Returns the tables, the weights and the units.
+    ///
+    /// Milestone M41: a claimed column's units in one call of the table (`claim_tables`, include/card/batching.cuh),
+    /// where M38 made a `fold_high`, an `eq_table` and an `add_eq` a claim, whose sums of the runs a card made with 2^j
+    /// threads, one value after another: about 12 s a request of GPT-2 124M at 512 + 512 on one H200
+    /// (research/runs/M38-h200.md). Each unit's sums are cut into tiles of at most 2^`tile_log` entries
+    /// ([`ColumnUnits`]). The tables are the same words.
     fn claim_tables(&mut self, which: Which, src: &impl Columns, by_col: &[Vec<SegClaims>], h: u32, j: u32) -> (Buf, Buf, usize) {
         let t = self.t;
         let per = 1usize << j;
-        let units: usize = by_col
-            .iter()
-            .map(|segs| {
-                let long: usize = segs.iter().filter(|((_, log), _)| *log >= j).map(|(_, list)| list.len()).sum();
-                let blocks: BTreeSet<usize> = segs.iter().filter(|((_, log), _)| *log < j).map(|((off, _), _)| off >> j).collect();
-                long + blocks.len()
-            })
-            .sum();
-        let mut tv = Buf::ext(t, units * per, Gl2::ZERO);
-        let mut wv = Buf::ext(t, units * per, Gl2::ZERO);
-        let one = Buf::ext(t, 1, Gl2::ONE);
+        let units: usize = by_col.iter().map(|segs| ColumnUnits::count(segs, j)).sum();
+        // Every entry of both is written by `claim_tables`.
+        let mut tv = Buf::new(t, 2 * units * per);
+        let mut wv = Buf::new(t, 2 * units * per);
         let mut u = 0usize;
         for (c, segs) in by_col.iter().enumerate() {
             if segs.is_empty() {
                 continue;
             }
-            let made = self.column(which, src, c);
-            let col = Col { buf: made, es: 8 };
-            let mut blocks: BTreeMap<usize, usize> = BTreeMap::new();
-            for ((off, log), list) in segs {
-                let rel = off - (c << h);
-                if *log >= j {
-                    for (p, point) in list {
-                        let (rest, low) = (flat(&point[j as usize..]), flat(&point[..j as usize]));
-                        let mut eqz = Buf::new(t, 2usize << (log - j));
-                        // SAFETY: the claim's 2^log entries lie inside the column; `eqz` holds 2^(log - j) entries of
-                        // the extension, the unit 2^j.
-                        unsafe {
-                            (t.eq_table)(rest.as_ptr(), log - j, eqz.wm());
-                            (t.fold_high)(col.buf.p, col.es, rel as u64, j, *log, eqz.w(), tv.wm().add(2 * u * per));
-                            (t.add_eq)(wv.wm().add(2 * u * per), low.as_ptr(), j, p.0.as_ptr());
-                        }
-                        u += 1;
-                    }
-                } else {
-                    let b = rel >> j;
-                    let k = match blocks.get(&b) {
-                        Some(&k) => k,
-                        None => {
-                            // SAFETY: the block's 2^j entries lie inside the column; `one` is one entry of eq.
-                            unsafe { (t.fold_high)(col.buf.p, col.es, (b << j) as u64, j, j, one.w(), tv.wm().add(2 * u * per)) };
-                            blocks.insert(b, u);
-                            u += 1;
-                            u - 1
-                        }
-                    };
-                    let at = k * per + (rel & (per - 1));
-                    for (p, point) in list {
-                        let pf = flat(point);
-                        // SAFETY: the claim's 2^log entries lie inside its unit.
-                        unsafe { (t.add_eq)(wv.wm().add(2 * at), pf.as_ptr(), *log, p.0.as_ptr()) };
-                    }
-                }
+            let col = self.column(which, src, c);
+            let d = ColumnUnits::new(segs, c << h, j, u);
+            u += d.units.len();
+            let (words, at) = d.words();
+            let desc = Buf::of(t, &words);
+            let mut tabs = Buf::new(t, 2 * d.tab_len.max(1));
+            let mut part = Buf::new(t, 2 * (d.tiles.len() << j).max(1));
+            // SAFETY: the descriptions lie in `desc` at the places `words` gave; every unit's tables, tiles, tables and
+            // weights lie inside `tabs`, `part`, `tv` and `wv`, as ColumnUnits counted them.
+            unsafe {
+                let base = desc.w();
+                let a = CCTab {
+                    j,
+                    n_units: d.units.len() as u32,
+                    n_tiles: d.tiles.len() as u32,
+                    n_claims: d.claims.len() as u32,
+                    units: base.add(at[0]) as *const CCUnit,
+                    claims: base.add(at[1]) as *const CCClaim,
+                    coords: base.add(at[2]),
+                    tiles: base.add(at[3]) as *const u32,
+                    tabs: tabs.wm(),
+                    part: part.wm(),
+                    tv: tv.wm(),
+                    wv: wv.wm(),
+                };
+                (t.claim_tables)(col.p, 8, &a);
             }
         }
         assert_eq!(u, units, "every unit of the claims' tables made");

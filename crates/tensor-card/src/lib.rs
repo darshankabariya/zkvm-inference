@@ -315,6 +315,52 @@ pub struct CWit {
     pub cs: *mut i32,
 }
 
+/// A unit of a column's claims' tables (`CardCUnit`, milestone M41; include/card/batching.cuh).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CCUnit {
+    pub off: u64,
+    pub tab: u64,
+    pub at: u64,
+    pub k: u32,
+    pub m: u32,
+    pub tile: u32,
+    pub q: u32,
+    pub claim: u32,
+    pub n_claims: u32,
+    pub coord: u32,
+    pub pad: u32,
+}
+
+/// A claim of a unit, for the weights (`CardCClaim`, milestone M41).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CCClaim {
+    pub p: [u64; 2],
+    pub rel: u32,
+    pub vars: u32,
+    pub coord: u32,
+    pub pad: u32,
+}
+
+/// A column's claims' tables (`CardCTab`, milestone M41): every pointer the table's memory.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CCTab {
+    pub j: u32,
+    pub n_units: u32,
+    pub n_tiles: u32,
+    pub n_claims: u32,
+    pub units: *const CCUnit,
+    pub tiles: *const u32,
+    pub claims: *const CCClaim,
+    pub coords: *const u64,
+    pub tabs: *mut u64,
+    pub part: *mut u64,
+    pub tv: *mut u64,
+    pub wv: *mut u64,
+}
+
 /// An operation of the witness in a table.
 pub type WitFn = unsafe extern "C" fn(*const CWit);
 
@@ -398,6 +444,9 @@ pub struct Table {
     pub wl_gated: WitFn,
     pub wl_embed: WitFn,
     pub wl_gemm_test: WitFn,
+    /// Milestone M41: the claims' tables of the batching for one column, and their weights (`CCTab`;
+    /// include/card/batching.cuh), in place of a `fold_high`, an `eq_table` and an `add_eq` a claim.
+    pub claim_tables: unsafe extern "C" fn(*const c_void, u32, *const CCTab),
 }
 
 /// The host's build of the table.

@@ -5,6 +5,25 @@ all, milestone by milestone.
 
 ## Not released
 
+- **The batching's claims' tables a column at a time** (milestone M41, 19 Dec 2026; `research/runs/M41-laptop.md`).
+  With the cells held by form (`CARD_MEMORY=all` or N), the batching's first pass, the claims' tables, called the
+  card's table three times a claim and added each claim's partial sums in one thread a sum, up to 16,384 values one
+  after another for GPT-2 124M's request of 512 + 512 tokens: on one H200 that step took about 11.9 s of each request,
+  where the whole batching took 3.1 s with the setting off (M38, measured). It now calls the table once a claimed
+  column, each unit's sums cut into tiles of at most 2^16 entries (more at large J), a block of threads a tile. The
+  sums are of the same field elements, so every proof is the same bytes: the CPU prover's, word for word, on the
+  laptop's host build of the card's passes, at off, every block held, 2 blocks and 1, on the synthetic models and on
+  GPT-2 124M's request of 16 + 16 tokens. On the laptop the step took 1.8 to 3.7 times less time on four requests
+  (measured; a new bench, `tensor card-batching`). On an H200 the step is projected at 0.19 to 0.20 s of GPT-2 124M's
+  request of 512 + 512 tokens, so its whole batching at 0.49 to 0.50 s with every block held and 1.11 to 1.12 s with 2
+  blocks, against 3.10 s with the setting off (projected, `model/m41_batching.py`); at Llama 3.2 1B's and Llama 3.1
+  8B's, whose larger J made the old step's serial sums shorter, 3.7 to 3.8 s before and 0.8 to 1.0 s after, and 4.7 to
+  5.1 s before and 2.6 to 3.1 s after (projected). No card has run it: `scripts/m41-card.sh` holds the card's check for
+  a rental, 0.140 GPU-hours on one H200 (projected). The guest program, `R` and every proof's bytes are as they were.
+  Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License
+  Agreements; whoever runs `scripts/m30-setup.sh` is bound by them. New: `tensor card-batching`, `scripts/m41-card.sh`,
+  `model/m41_batching.py`.
+
 - **The session's order** (milestone M40, 19 Dec 2026; `research/runs/M40-session.md`). `tensor card-session` can
   make all of a session's tensor proofs before it starts SP1's GPU server (`CARD_SP1=after`), and give the card back
   between them: the pool of the engine's buffers trimmed to nothing and the table's own buffers freed. `beside`, the

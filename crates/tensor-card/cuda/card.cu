@@ -22,6 +22,7 @@
 #include "card/trees.cuh"
 #include "card/witness.cuh"
 #include "card/lwitness.cuh"
+#include "card/batching.cuh"
 #include "zk/encode.cuh"
 #include "zk/rounds.cuh"
 #include "zk/sha256.cuh"
@@ -32,6 +33,8 @@ using zk::u8;
 static_assert(sizeof(CardZIn) == sizeof(ZIn), "CardZIn is card::ZIn");
 static_assert(sizeof(CardLIn) == sizeof(LIn), "CardLIn is card::LIn");
 static_assert(sizeof(CardKind) == sizeof(Kind), "CardKind is card::Kind");
+static_assert(sizeof(CardCUnit) == sizeof(CUnit) && sizeof(CardCClaim) == sizeof(CClaim) && sizeof(CardCTab) == sizeof(CTab),
+              "CardCUnit, CardCClaim and CardCTab are card::CUnit, card::CClaim and card::CTab");
 
 // ---------------------------------------------------------------------------------------------------------
 // Errors and launches
@@ -799,6 +802,69 @@ static void cardd_fold_high(const void* col, u32 es, u64 off, u32 j, u32 log, co
     CKL();
 }
 
+// Milestone M41: the claims' tables of one column (include/card/batching.cuh), in place of milestone M38's
+// fold_high, eq_table and add_eq a claim, whose sums of the runs (k_sum_runs) took 2^j threads, each adding up to
+// 2^(20 - j) values one after another. Here: each unit's eq tables, a block a unit; each tile's 2^j sums, a block a
+// tile, its threads over y and z, the values of eq at a chunk of z in shared memory, the lanes added in shared memory;
+// then a thread an entry of a unit for the tiles' sums and for the weights.
+__global__ void k_ct_tabs(CTab a) {
+    const CUnit U = a.units[blockIdx.x];
+    Gl2* t = reinterpret_cast<Gl2*>(a.tabs) + U.tab;
+    for (u64 i = threadIdx.x; i < ct_tab_len(U); i += blockDim.x) t[i] = ct_tab_entry(a, U, i);
+}
+constexpr u32 CT_THREADS = 256, CT_CHUNK = 1024;
+__global__ void __launch_bounds__(CT_THREADS) k_ct_fold(const void* col, u32 es, CTab a) {
+    __shared__ Gl2 e[CT_CHUNK];
+    __shared__ Gl2 red[CT_THREADS];
+    const u32 tile = blockIdx.x;
+    const CUnit U = a.units[a.tiles[tile]];
+    const u64 ny = 1ull << a.j, z0 = ct_tile_first(U, tile), zn = ct_tile_len(U);
+    // A strip of `width` entries y at a time, `lanes` threads an entry, each over every lanes-th z of a chunk.
+    const u64 width = ny < CT_THREADS ? ny : CT_THREADS, lanes = CT_THREADS / width;
+    const u64 ly = threadIdx.x % width, lane = threadIdx.x / width;
+    Gl2* part = reinterpret_cast<Gl2*>(a.part) + (u64)tile * ny;
+    for (u64 y0 = 0; y0 < ny; y0 += width) {
+        Gl2 acc = zk::e_zero();
+        for (u64 c0 = 0; c0 < zn; c0 += CT_CHUNK) {
+            const u64 nc = zn - c0 < CT_CHUNK ? zn - c0 : CT_CHUNK;
+            __syncthreads();
+            for (u64 i = threadIdx.x; i < nc; i += CT_THREADS) e[i] = ct_eq_high(a, U, z0 + c0 + i);
+            __syncthreads();
+            for (u64 i = lane; i < nc; i += lanes) acc = ct_term(col, es, U, a.j, y0 + ly, z0 + c0 + i, e[i], acc);
+        }
+        red[threadIdx.x] = acc;
+        __syncthreads();
+        for (u64 s = CT_THREADS / 2; s >= width; s >>= 1) {
+            if (threadIdx.x < s) red[threadIdx.x] = zk::e_add(red[threadIdx.x], red[threadIdx.x + s]);
+            __syncthreads();
+        }
+        if (threadIdx.x < width) part[y0 + threadIdx.x] = red[threadIdx.x];
+        __syncthreads();
+    }
+}
+__global__ void k_ct_sums(CTab a) {
+    const u64 ny = 1ull << a.j;
+    GRID_STRIDE(i, (u64)a.n_units * ny) ct_sum_at(a, i >> a.j, i & (ny - 1));
+}
+__global__ void k_ct_weights(CTab a) {
+    const u64 ny = 1ull << a.j;
+    GRID_STRIDE(i, (u64)a.n_units * ny) ct_weight_at(a, i >> a.j, i & (ny - 1));
+}
+static void cardd_claim_tables(const void* col, u32 es, const CardCTab* ca) {
+    ONE_CALLER;
+    const CTab a = *reinterpret_cast<const CTab*>(ca);
+    if (a.n_units == 0) return;
+    const u64 n = (u64)a.n_units << a.j;
+    k_ct_tabs<<<a.n_units, 256>>>(a);
+    CKL();
+    k_ct_fold<<<a.n_tiles, CT_THREADS>>>(col, es, a);
+    CKL();
+    k_ct_sums<<<grid_for(n, 256), 256>>>(a);
+    CKL();
+    k_ct_weights<<<grid_for(n, 256), 256>>>(a);
+    CKL();
+}
+
 // Milestone M38: R's combined column from its int8 copy (api.h, combine_int8), a thread an entry.
 __global__ void k_combine_int8(Gl2* g, const int8_t* const* cols, u32 ncols, u64 n, const Gl2* k) {
     GRID_STRIDE(i, n) {
@@ -1344,6 +1410,7 @@ static CardTable make_card() {
     t.wl_gated = cardd_wl_gated;
     t.wl_embed = cardd_wl_embed;
     t.wl_gemm_test = cardd_wl_gemm_test;
+    t.claim_tables = cardd_claim_tables;
     return t;
 }
 

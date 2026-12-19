@@ -12,6 +12,8 @@
 //!
 //! **No security claim.** The runs here measure cost and check that the verifier accepts and refuses
 //! what it should; a refused tamper case shows that this change was refused, and nothing more.
+#[cfg(feature = "card-host")]
+pub mod batching;
 pub mod block;
 #[cfg(feature = "card-host")]
 pub mod card;

@@ -1361,3 +1361,28 @@ anything is read or written); `tensor-host/tests/order.rs` (the census's `form_o
 census unchanged, an unknown order refused); `tests/m20/test_m40.py` (the card's step, `scripts/m40-session.sh`,
 rehearsed with stand-ins on lines rendered from `card.rs`'s format strings, and `scripts/m40-peaks.py` on made-up
 samples). **No security claim.**
+
+## The claims' tables a column at a time (milestone M41)
+
+Milestone M41 changes the step of the batching that milestone M38 added for the memory by form (`CARD_MEMORY=all` or
+N): the claims' tables, its first pass. Before it the step called the card's table three times a claim, and
+`fold_high` added each of a claim's 2^J sums' partial sums in one thread, up to 2^(20 - J) values one after another,
+which on one H200 took about 11.9 s of each of GPT-2 124M's requests of 512 + 512 tokens (`research/runs/M38-h200.md`,
+measured). Now the step calls the table once a claimed column. The sums are of the same field elements, in another
+order, so every proof is the same bytes (`research/runs/M41-laptop.md`, `model/m41_batching.py`). It changes
+`tensor-card` and `tensor-host`, and no verifier and no guest; no card has run it yet.
+
+| Where | What M41 added or changed |
+|---|---|
+| `tensor-card/include/card/batching.cuh` (new), `cuda/card.cu`, `ffi/host.cpp`, `include/card/api.h`, `src/lib.rs`, `src/profile.rs` | the table's function `claim_tables`, in both builds, under `ONE_CALLER`, for one column: each unit (a claim on a segment of at least 2^J entries, or a block of 2^J entries for the claims on shorter ones) gets two tables of the equality polynomial over its high coordinates, of 2^(k/2) and 2^(k - k/2) entries (k = log - J), an entry of eq the product of one of each; its sums are cut into tiles of at most 2^max(16, J + 8) entries, a block of 256 threads a tile on the card, its values of eq in shared memory and its lanes added there; then a thread a sum adds the tiles' sums, and a thread a sum makes the weights. `fold_high` stays in the table; the engine no longer calls it |
+| `tensor-card/src/engine.rs` | `claim_tables`: one call a claimed column, its units, claims, coordinates and tiles written as words into one buffer (`ColumnUnits`); the column made again once, as before |
+| `tensor-host/src/batching.rs` (new), `src/main.rs`, `src/lib.rs` | `tensor card-batching TOKENS REPLY PIECE [request\|R\|both] [all\|off] [runs=K] [profile]` (feature `card-host`): the engine's batching of a model's request (`DESCRIPTION`) on synthetic values laid out as the request's columns, timed run by run, each run's words held to the first run's, with the claims' counts by the log of their segments |
+| `tensor-host/src/memory.rs`, `src/card.rs` | the census counts the step's buffers as M41 makes them (`column_form`: a column's descriptions, its units' tables and its tiles' sums) in place of M38's table of eq; `claimed` and `table` visible to the bench |
+
+Tests: `tensor-card/tests/batching.rs` (the batching from the claims' tables equal to `commit::batch`'s, point and
+words, on random columns at three or four holds; since M41 also on segments of 2^17 and 2^18 entries in columns of 2^18
+at J of 1, 2, 6, 9, 10 and 18: units of several tiles and tables of more than 256 entries);
+`tensor-card/tests/engine.rs`, as before (every proof the CPU prover's at off, every block held, 2 blocks and 1);
+`tests/m20/test_m41.py` (the card's check for a rental, `scripts/m41-card.sh`, its lines rendered from `card.rs`'s
+format strings, run with a stand-in).
+**No security claim.**

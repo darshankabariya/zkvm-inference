@@ -163,6 +163,33 @@ typedef struct {
     int32_t* cs;
 } CardWit;
 
+// Milestone M41: the claims' tables of the batching for one column (include/card/batching.cuh says what each entry
+// is; card::CUnit, card::CClaim and card::CTab): a unit's first entry in the column, its eq tables in `tabs`, its
+// place among the tables; its segment's log less j and lo's coordinates; its first tile and 2^q tiles; its claims and
+// its coordinates j and above.
+typedef struct {
+    card_u64 off, tab, at;
+    card_u32 k, m, tile, q, claim, n_claims, coord, pad;
+} CardCUnit;
+// A claim of a unit, for the weights: its power of lambda, its segment's first entry in the unit, its coordinates.
+typedef struct {
+    card_u64 p[2];
+    card_u32 rel, vars, coord, pad;
+} CardCClaim;
+// A column's units, tiles, claims and coordinates, the room for eq's tables and the tiles' sums, and the tables and
+// weights written (2^j entries of the extension a unit): every pointer dev.
+typedef struct {
+    card_u32 j, n_units, n_tiles, n_claims;
+    const CardCUnit* units;
+    const card_u32* tiles;
+    const CardCClaim* claims;
+    const card_u64* coords;
+    card_u64* tabs;
+    card_u64* part;
+    card_u64* tv;
+    card_u64* wv;
+} CardCTab;
+
 typedef struct {
     // Memory.
     void* (*alloc)(card_u64 bytes);
@@ -318,6 +345,11 @@ typedef struct {
     void (*wl_gated)(const CardWit* a);
     void (*wl_embed)(const CardWit* a);
     void (*wl_gemm_test)(const CardWit* a);
+
+    // Milestone M41: the claims' tables of the batching for one column `col` of code `es`, and their weights
+    // (CardCTab; include/card/batching.cuh): in place of a fold_high, an eq_table and an add_eq a claim. `a` is the
+    // host's; what it points to is dev.
+    void (*claim_tables)(const void* col, card_u32 es, const CardCTab* a);
 } CardTable;
 
 // The host's build, and the card's.

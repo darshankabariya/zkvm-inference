@@ -7,11 +7,11 @@
 //! 2, n and one between. The host's table always, the card's too under the feature `cuda`. No security claim.
 use intgemma3_model::{greedy as gemma3_greedy, Model as GModel};
 use intgpt2_model::{greedy, Direct, Model};
-use tensor_card::engine::{CardEngine, Lay, Memory};
+use tensor_card::engine::{CardEngine, ColumnUnits, Lay, Memory};
 use tensor_card::Table;
 use tensor_model::desc::{gpt2_text, rotary_text};
 use tensor_model::rotary::{Form, Sizes as RSizes};
-use tensor_model_prove::commit::{batch, Columns, Segments, Whole};
+use tensor_model_prove::commit::{batch, by_column, Columns, Segments, Whole};
 use tensor_model_prove::engine::{Engine, Which};
 use tensor_model_prove::store::Store;
 use tensor_model_prove::widths::{classes, Class};
@@ -219,4 +219,61 @@ fn the_batching_from_the_claims_tables_is_the_cpus_on_random_columns() {
     assert!(totals[0].short > 0 && totals[0].long > 0 && totals[0].shared > 0, "the request's claims: {:?}", totals[0]);
     assert!(totals[1].short > 0 && totals[1].long > 0, "R's claims: {:?}", totals[1]);
     assert!(r_at_one > 0, "R batched at J = 1");
+}
+
+/// Milestone M41: the claims' tables made a column at a time (`claim_tables`), each unit's sums cut into tiles
+/// (`ColumnUnits`). The synthetic models' segments hold at most 2^16 entries, one tile a unit; here segments of 2^17 and
+/// 2^18 entries in columns of 2^18, with shorter ones, two to three claims on each, at J of 1, 2, 6, 9, 10 and 18: units
+/// of several tiles at J of 1 and 9, tables of more than 256 entries (the card's strips) from J of 9, a column of a
+/// unit at J of 18. Values of 64 bits on the longest segments, of 32 bits on the others. The engine's batching against
+/// commit.rs's, word for word, on the host's table and, under the feature `cuda`, the card's.
+#[test]
+fn the_claims_tables_cut_into_tiles_are_the_cpus() {
+    let _turn = turn();
+    let logs: [u32; 16] = [18, 17, 16, 15, 12, 10, 9, 9, 5, 3, 2, 1, 0, 0, 4, 18];
+    let mut lay = Layout::new(logs.iter().enumerate().map(|(s, &l)| (s, l)).collect());
+    lay.h = 18;
+    lay.cols = lay.used.div_ceil(1 << lay.h);
+    assert!(lay.n == 20 && lay.cols == 3, "three columns of 2^18 in 2^20: {} {}", lay.n, lay.cols);
+    let mut s = 41u64;
+    let lens: Vec<usize> = logs.iter().map(|&l| 1usize << l).collect();
+    let mut st = Store::absent(&lens);
+    for (k, &len) in lens.iter().enumerate() {
+        let wide = logs[k] >= 17;
+        st.put(k, (0..len).map(|_| if wide { Gl(rng(&mut s) % G) } else { Gl::from_i64((rng(&mut s) % (1 << 32)) as i64 - (1 << 31)) }).collect());
+    }
+    let laid = st.laid(&lay);
+    let src = Segments::new(&st, &lay);
+    let mut cl = Vec::new();
+    for &(_, log, off) in &lay.segs {
+        for _ in 0..2 + rng(&mut s) % 2 {
+            let point: Vec<Gl2> = (0..log).map(|_| ext(&mut s)).collect();
+            let value = mle(&laid.vec[off..off + (1usize << log)], &point);
+            cl.push(Claim { log, offset: off, point, value });
+        }
+    }
+    let n = lay.n;
+    let (mut tiled, mut strips) = (0usize, 0usize);
+    for (table, t) in tables() {
+        let mut eng = CardEngine::with(t, Lay::Card);
+        eng.cells(&st);
+        let mut eng = eng.memory(Memory::All);
+        for hold in [19, 18, 14, 11, 10, 2] {
+            let j = n.saturating_sub(hold).clamp(1, lay.h);
+            let (_, by_col) = by_column(&cl, Gl2::ONE, lay.h, lay.cols);
+            for (c, segs) in by_col.iter().enumerate() {
+                let d = ColumnUnits::new(segs, c << lay.h, j, 0);
+                assert_eq!(d.units.len(), ColumnUnits::count(segs, j), "column {c} at J {j}: the units counted");
+                tiled += d.units.iter().filter(|u| u.q > 0).count();
+            }
+            strips += usize::from(j >= 9);
+            let (mut a, mut b) = (ctx(), ctx());
+            let want = batch(&mut a, &src, &cl, true, hold);
+            let got = eng.batch(&mut b, Which::Request, &src, &cl, false, hold);
+            assert!(got == want, "the {table}'s table, hold {hold} (J {j}): the point or the value is not the CPU's");
+            assert!(a.w.words == b.w.words, "the {table}'s table, hold {hold} (J {j}): the words are not the CPU's");
+        }
+    }
+    println!("TILES units of several tiles {tiled}, batchings with strips {strips}");
+    assert!(tiled > 0 && strips > 0, "units of several tiles and tables of more than 256 entries");
 }
