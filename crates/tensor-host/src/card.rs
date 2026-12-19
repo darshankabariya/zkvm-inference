@@ -63,7 +63,7 @@ use crate::memory::{sp1_of, Sp1};
 use crate::{client, digest_bytes, hex, peak_rss_bytes, words, Native, MODEL_ELF};
 
 /// The table the passes run with: the card's with the feature `card`, the host's otherwise.
-fn table() -> (&'static tensor_card::Table, &'static str) {
+pub(crate) fn table() -> (&'static tensor_card::Table, &'static str) {
     #[cfg(feature = "card")]
     {
         (tensor_card::card(), "card")

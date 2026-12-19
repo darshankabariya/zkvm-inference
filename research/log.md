@@ -4659,3 +4659,50 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   fails if that test did not run.
 - **`scripts/m20-local.sh`** takes `--cargo` (part 1) or `--no-cargo` (parts 2 to 4); with no argument it runs the
   four as before, with the same lines, as `scripts/test-all.sh` and `scripts/m20-bundle.sh` run it.
+
+## 19 Dec 2026: milestone M41, the batching's claims' tables a column at a time
+
+- **What was slow.** Under the memory of M38 (`CARD_MEMORY=all` or N) the batching makes the claims' tables in a first
+  pass: on one H200 that step, the host's lap "batching: the claims' tables", took 8.116 s of GPT-2 124M's request of
+  16 + 16 tokens (median of three) and 11.903 s of each of its requests of 512 + 512 tokens (mean of five), where the
+  whole batching took 1.403 s and 3.105 s with the setting off (`research/runs/M38-h200.md`, measured). On the
+  laptop's host build of the card's passes the same step took 0.375 s and 6.267 s (measured): the cost was the card's.
+- **The cause.** The step called the card's table three times a claim (`eq_table`, `fold_high`, `add_eq`). `fold_high`
+  (`crates/tensor-card/cuda/card.cu`) summed a claim's segment in about 2^20 threads, then added each of the 2^J
+  sums' partial sums in one thread: min(2^(20 - J), 2^(log - J)) values one after another for a segment of 2^log
+  entries, one for a block of shorter ones. At GPT-2 124M's request of 512 + 512 tokens J is 6 and at `R` 1: 64
+  threads of up to 16,384 values, and 2 of up to 524,288. Over the claims those values (S) are 109.86 million at 512 +
+  512 tokens and 75.92 million at 16 + 16 (`model/m41_batching.py`, from the bench's counts, derived); M38's step over
+  S is 108.3 ns and 106.9 ns, within 1.3 %, while the columns made again are 230 and 23: the step was those serial sums.
+  J grows with the request's size (n - 26): Llama 3.2 1B's request of 512 + 512 tokens has J of 8 (5 at `R`) and S of
+  27.11 million, Llama 3.1 8B's J of 10 (7) and S of 21.02 million: on the card the old step did not grow with the
+  columns, and was largest at GPT-2 124M.
+- **What changed.** The step calls the table once a claimed column, `claim_tables` (`crates/tensor-card/
+  include/card/batching.cuh`, both builds, under `ONE_CALLER`): each unit (a claim on 2^J entries or more, or a block of
+  2^J entries for the shorter ones) gets two tables of eq over its high coordinates, of 2^(k/2) and 2^(k - k/2)
+  entries, made on the card; its sums are cut into tiles of at most 2^max(16, J + 8) entries, a block of 256 threads a
+  tile, the tile's values of eq in shared memory and its lanes added there; then a thread a sum adds a unit's tiles, and
+  a thread a sum makes its weights. The engine (`ColumnUnits`, `crates/tensor-card/src/engine.rs`) writes a column's
+  units, claims, coordinates and tiles as words into one buffer. The column is made again once, as before; `fold_high`
+  stays in the table, uncalled. The census of `tensor model-memory-form` counts the new buffers (`column_form`).
+- **Same bytes.** The sums are of the same field elements, in another order. `crates/tensor-card/tests/batching.rs`
+  holds the engine's batching to `commit::batch`'s, point and words, on random columns at three or four holds, and on
+  segments of 2^17 and 2^18 entries at J of 1, 2, 6, 9, 10 and 18 (units of several tiles, tables of more than 256
+  entries); `tests/engine.rs` holds every proof to the CPU prover's at off, every block held, 2 blocks and 1, on the
+  synthetic models and on GPT-2 124M's request of 16 + 16 tokens (host's build; `research/runs/M41-laptop.md`).
+- **The laptop's times** (measured; a new bench, `tensor card-batching`, the engine's batching of a request's layout
+  on synthetic values): the step 2.4 and 3.7 times faster at GPT-2 124M's 16 + 16 tokens (the request and `R`), 1.9 and
+  3.7 times at 512 + 512, 2.1 and 2.6 times at Llama 3.2 1B's, 2.3 and 1.8 times at Llama 3.1 8B's; the whole batching
+  1.06 to 1.23 times, its second pass being most of it there. The engine's own count of its buffers in the batching and
+  the census of Llama 3.1 8B's request are the same before and after.
+- **On an H200** (projected, `model/m41_batching.py`; the model step = c S + m C + u E before and m C + a C + u E
+  after, a of 60 us a column assumed, u M16's measured time of an element combined or fitted). GPT-2 124M at 512 + 512
+  tokens: the step 0.19 to 0.20 s, the whole batching 0.49 to 0.50 s with every block held and 1.11 to 1.12 s with 2
+  blocks, against off's 3.10 s, measured by M38: the goal met, projected. Llama 3.2 1B: 3.7 to 3.8 s before, 0.8 to
+  1.0 s after; Llama 3.1 8B: 4.7 to 5.1 s before, 2.6 to 3.1 s after, what remains being the columns made again or the
+  entries read, which M38's two points cannot tell apart. The card's check for a rental, `scripts/m41-card.sh`
+  (function `m41_card_check`: GPT-2 124M's sessions of five requests at off and all, the batching a request in each and
+  the same proofs), 0.140 GPU-hours on one H200 (projected). No card has run the new kernels.
+- Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License
+  Agreements; whoever runs `scripts/m30-setup.sh` is bound by them. Only their descriptions were read. No security
+  claim.

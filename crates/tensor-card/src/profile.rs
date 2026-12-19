@@ -9,13 +9,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::OnceLock;
 use std::time::Instant;
 
-use crate::{CBind, CBox, CCounts, CGather, CLIn, CPerm, CWit, CZIn, CardKind, Table};
+use crate::{CBind, CBox, CCTab, CCounts, CGather, CLIn, CPerm, CWit, CZIn, CardKind, Table};
 
 /// The table's functions, in its order.
-pub const FUNCS: [&str; 65] = ["alloc", "free", "put", "get", "copy", "fill2", "widen", "narrow", "fold", "fold_base", "eq_table", "add_eq", "add_at", "up", "gkr_round", "product_round", "product_round_base", "zero_round", "leaves", "encode", "encode2", "sha_init", "sha_rows", "axpy_base", "fold_layer", "gather", "gather_in", "collect", "zero", "tree_perm", "tree_rows", "tree_pairs", "tree_nodes",
+pub const FUNCS: [&str; 66] = ["alloc", "free", "put", "get", "copy", "fill2", "widen", "narrow", "fold", "fold_base", "eq_table", "add_eq", "add_at", "up", "gkr_round", "product_round", "product_round_base", "zero_round", "leaves", "encode", "encode2", "sha_init", "sha_rows", "axpy_base", "fold_layer", "gather", "gather_in", "collect", "zero", "tree_perm", "tree_rows", "tree_pairs", "tree_nodes",
     "w_shifts", "w_linear", "w_norm", "w_quantise", "w_requant", "w_scores", "w_weights", "w_mix", "w_residual", "w_gelu", "w_embed", "w_shifted", "w_logits",
     "pack", "bind", "fold_high", "combine_int8", "eq_split", "planes", "rows_int8", "rows_side", "add_words",
-    "wl_rms", "wl_linear", "wl_qkv", "wl_rotate", "wl_scores", "wl_mix", "wl_quant_at", "wl_gated", "wl_embed", "wl_gemm_test"];
+    "wl_rms", "wl_linear", "wl_qkv", "wl_rotate", "wl_scores", "wl_mix", "wl_quant_at", "wl_gated", "wl_embed", "wl_gemm_test",
+    "claim_tables"];
 
 /// The scopes the engine sets: the witness's count, then the prover's phases as `tensor_model_prove::prover::PHASES`
 /// names them, the two openings together; last the products' sumchecks, on the table under the memory of milestone
@@ -406,6 +407,12 @@ timed_witness! {
     p_wl_gemm_test, wl_gemm_test, 64;
 }
 
+unsafe extern "C" fn p_claim_tables(a: *const c_void, b: u32, c: *const CCTab) {
+    let t0 = Instant::now();
+    (inner().claim_tables)(a, b, c);
+    done(65, t0);
+}
+
 static TIMED: Table = Table {
     alloc: p_alloc,
     free: p_free,
@@ -472,6 +479,7 @@ static TIMED: Table = Table {
     wl_gated: p_wl_gated,
     wl_embed: p_wl_embed,
     wl_gemm_test: p_wl_gemm_test,
+    claim_tables: p_claim_tables,
 };
 
 /// `table` with every function timed. Panics if another table was wrapped before.

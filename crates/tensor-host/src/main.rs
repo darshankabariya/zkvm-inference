@@ -46,6 +46,10 @@
 //!                                                  the requests of a session in one process: the weights, R, SP1's client
 //!                                                  and key set up once, then each request's tensor proof and SP1's proof,
 //!                                                  OUTDIR/K.proof, K.claim and K.sp1, each written as soon as it is made
+//! tensor card-batching TOKENS REPLY PIECE [request|R|both] [all|off] [runs=K] [profile]
+//!                                                  the batching of the card's engine at a model's sizes, from the
+//!                                                  statement alone: its claims at random points on random cells,
+//!                                                  timed (milestone M41)
 //! ```
 //!
 //! Each figure is printed on a line that starts `RESULT`, which the exit test copies into its record.
@@ -70,7 +74,7 @@ const STAGES: [&str; 8] =
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE] | model-witness WEIGHTS REQUEST | model-memory WEIGHTS REQUEST PIECE [STORE] | model-memory-form TOKENS REPLY PIECE [all|N] | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE | model-request WEIGHTS TOKENS ID PROMPT NEW | card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single] | card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu | card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF | card-session WEIGHTS PIECE OUTDIR cuda|cpu REQUEST... | card-trees STATES LEAVES (the last five with the feature card-host)"
+        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE] | model-witness WEIGHTS REQUEST | model-memory WEIGHTS REQUEST PIECE [STORE] | model-memory-form TOKENS REPLY PIECE [all|N] | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE | model-request WEIGHTS TOKENS ID PROMPT NEW | card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single] | card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu | card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF | card-session WEIGHTS PIECE OUTDIR cuda|cpu REQUEST... | card-trees STATES LEAVES | card-batching TOKENS REPLY PIECE [request|R|both] [all|off] [runs=K] [profile] (the last six with the feature card-host)"
     );
     ExitCode::from(2)
 }
@@ -140,6 +144,10 @@ async fn main() -> ExitCode {
         }
         #[cfg(feature = "card-host")]
         ["card-trees", states, leaves] => tensor_host::card::trees_cmd(states, leaves),
+        #[cfg(feature = "card-host")]
+        ["card-batching", tokens, reply, piece, options @ ..] if options.len() <= 4 => {
+            tensor_host::batching::batching_cmd(tokens, reply, piece, options)
+        }
         _ => return usage(),
     };
     match result {

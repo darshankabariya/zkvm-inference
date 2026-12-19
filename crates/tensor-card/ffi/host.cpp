@@ -15,6 +15,7 @@
 #include "card/trees.cuh"
 #include "card/witness.cuh"
 #include "card/lwitness.cuh"
+#include "card/batching.cuh"
 #include "zk/encode.cuh"
 #include "zk/rounds.cuh"
 #include "zk/sha256.cuh"
@@ -488,6 +489,48 @@ static void cardh_tree_nodes(const CardPerm* perm, const u32* below, u64 n, u32*
     });
 }
 
+// Milestone M41: the claims' tables of one column (include/card/batching.cuh). Each part is a task a unit, a tile or an
+// entry, taken in turn by the machine's threads (a unit's and a tile's work differ from one to the next), each task
+// writing its own place.
+static_assert(sizeof(CardCUnit) == sizeof(CUnit) && sizeof(CardCClaim) == sizeof(CClaim) && sizeof(CardCTab) == sizeof(CTab),
+              "CardCUnit, CardCClaim and CardCTab are card::CUnit, card::CClaim and card::CTab");
+template <class F>
+static void par_each(u64 n, const F& f) {
+    const u64 threads = std::min<u64>(std::max(1u, std::thread::hardware_concurrency()), n);
+    if (threads <= 1) {
+        for (u64 i = 0; i < n; i++) f(i);
+        return;
+    }
+    std::atomic<u64> next{0};
+    std::vector<std::thread> all;
+    for (u64 k = 0; k < threads; k++)
+        all.emplace_back([&f, &next, n]() {
+            for (u64 i = next.fetch_add(1); i < n; i = next.fetch_add(1)) f(i);
+        });
+    for (auto& t : all) t.join();
+}
+static void cardh_claim_tables(const void* col, u32 es, const CardCTab* ca) {
+    const CTab& a = *reinterpret_cast<const CTab*>(ca);
+    const u64 ny = 1ull << a.j;
+    par_each(a.n_units, [&](u64 u) {
+        const CUnit& U = a.units[u];
+        Gl2* t = reinterpret_cast<Gl2*>(a.tabs) + U.tab;
+        for (u64 i = 0; i < ct_tab_len(U); i++) t[i] = ct_tab_entry(a, U, i);
+    });
+    par_each(a.n_tiles, [&](u64 tile) {
+        const CUnit& U = a.units[a.tiles[tile]];
+        std::vector<Gl2> acc(ny, zk::e_zero());
+        const u64 z0 = ct_tile_first(U, (u32)tile);
+        for (u64 z = z0; z < z0 + ct_tile_len(U); z++) {
+            const Gl2 e = ct_eq_high(a, U, z);
+            for (u64 y = 0; y < ny; y++) acc[y] = ct_term(col, es, U, a.j, y, z, e, acc[y]);
+        }
+        std::copy(acc.begin(), acc.end(), reinterpret_cast<Gl2*>(a.part) + tile * ny);
+    });
+    par((u64)a.n_units * ny, 1ull << 12, [&](u64 i) { ct_sum_at(a, i >> a.j, i & (ny - 1)); });
+    par((u64)a.n_units * ny, 1ull << 10, [&](u64 i) { ct_weight_at(a, i >> a.j, i & (ny - 1)); });
+}
+
 // The witness's operations (milestone M36; include/card/witness.cuh): a pass on the machine's threads. Since milestone
 // M39 also the int8 products of include/card/lwitness.cuh: for each b below `batch`, C + b sc (m x n, column major) =
 // A + b sa (m rows of k) times B + (b / group) sb (n rows of k) transposed, each sum in 32 bits, a column a task.
@@ -607,6 +650,7 @@ static CardTable make_host() {
     t.wl_gated = cardh_wl_gated;
     t.wl_embed = cardh_wl_embed;
     t.wl_gemm_test = cardh_wl_gemm_test;
+    t.claim_tables = cardh_claim_tables;
     return t;
 }
 

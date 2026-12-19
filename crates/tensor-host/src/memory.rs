@@ -404,7 +404,7 @@ fn table_tree(k: u32, piece: u32) -> u64 {
 /// The claims a proof leaves on the request's commitment and on `R`'s, each the segment it is on, from the statement
 /// alone: the prover's order (prover.rs; tensor-model's `Claims`): each domain's zero-check and the sumchecks of its
 /// cut lookups, the products' operands, the tables' sides.
-fn claimed(circ: &Circuit<Kind>, args: &[Arg], shapes: &[Shape]) -> (Vec<usize>, Vec<usize>) {
+pub(crate) fn claimed(circ: &Circuit<Kind>, args: &[Arg], shapes: &[Shape]) -> (Vec<usize>, Vec<usize>) {
     let (mut on_c, mut on_r) = (Vec::new(), Vec::new());
     let mut put = |is_c: bool, col: &Col, boxes: &[usize]| {
         let to = if is_c { &mut on_c } else { &mut on_r };
@@ -473,14 +473,51 @@ fn units(claims: &[usize], lay: &tensor_verify::layout::Layout<usize>, j: u32) -
     long + blocks.len()
 }
 
+/// The most bytes that a column's claims' tables need beside the column (engine.rs, `ColumnUnits`, milestone M41): its
+/// units, claims, coordinates and tiles as words, two tables of the equality polynomial for each unit, and each tile's
+/// sums, 2^j entries of the extension. A claim on a segment of 2^log entries, at least 2^j: one unit, two tables of
+/// 2^(k/2) and 2^(k - k/2) entries (k = log - j), 2^q tiles (q = log - max(16, j + 8), between 0 and k). The claims on
+/// shorter segments: one unit and one tile a block of 2^j entries of a column, tables of one entry each.
+fn column_form(claims: &[usize], lay: &tensor_verify::layout::Layout<usize>, j: u32) -> u64 {
+    let tile_log = (j + 8).max(16);
+    let mut at = vec![(0u32, 0usize); lay.segs.len()];
+    for &(s, log, off) in &lay.segs {
+        at[s] = (log, off);
+    }
+    // Each column's units, claims, coordinates, tiles and tables' entries.
+    let mut cols: std::collections::BTreeMap<usize, [usize; 5]> = std::collections::BTreeMap::new();
+    let mut blocks = std::collections::BTreeSet::new();
+    for &s in claims {
+        let (log, off) = at[s];
+        let c = cols.entry(off >> lay.h).or_default();
+        c[1] += 1;
+        c[2] += log as usize;
+        if log >= j {
+            let k = log - j;
+            c[0] += 1;
+            c[3] += 1usize << log.saturating_sub(tile_log).min(k);
+            c[4] += (1usize << (k / 2)) + (1usize << (k - k / 2));
+        } else if blocks.insert((off >> lay.h, (off & ((1usize << lay.h) - 1)) >> j)) {
+            c[0] += 1;
+            c[3] += 1;
+            c[4] += 2;
+        }
+    }
+    cols.values()
+        .map(|&[u, cl, co, t, tab]| bytes(7 * u + 4 * cl + 2 * co + t.div_ceil(2)) + bytes(2 * tab) + bytes(2 * (t << j)))
+        .max()
+        .unwrap_or(0)
+}
+
 /// A batching's most bytes above what is held (engine.rs, `batch` under the memory of M38): the claims' tables and
-/// their streamed rounds (pass 1), then each column made again and folded into two vectors of 2^(n - J) entries of
-/// the extension, and their rounds (pass 2).
-fn batch_form(n: u32, h: u32, units: usize) -> u64 {
+/// their streamed rounds (pass 1; since milestone M41 a column at a time, its claims' tables beside it, `column_form`),
+/// then each column made again and folded into two vectors of 2^(n - J) entries of the extension, and their rounds
+/// (pass 2).
+fn batch_form(n: u32, h: u32, units: usize, column: u64) -> u64 {
     let j = n.saturating_sub(HOLD).clamp(1, h);
     let (per, len) = (units << j, 1usize << (n - j));
     let tables = 2 * bytes(2 * per);
-    let pass1 = (tables + bytes(1 << h) + bytes(2 << (h - j)) + bytes(2)).max(tables + 2 * bytes(per));
+    let pass1 = (tables + bytes(1 << h) + column).max(tables + 2 * bytes(per));
     let vv = 2 * bytes(2 * len);
     let pass2 = (vv + bytes(1 << h) + bytes(1 << h) + bytes(1 << (h - 1)) + bytes(2 << (h - j))).max(vv + 2 * bytes(len));
     pass1.max(pass2)
@@ -901,8 +938,8 @@ fn form<M: Statement>(tm: &M, run: &Form, wide_ys: &[usize], keep_a_block: u64, 
         ("arguments", held + again + arg_most),
         ("zero_checks", held + again + zero_most.max(boxes_most)),
         ("products", held + again + bind_most.max(boxes_most)),
-        ("batching_request", late + again + batch_form(lay.n, lay.h, uc)),
-        ("batching_R", late + again + batch_form(lay_r.n, lay_r.h, ur)),
+        ("batching_request", late + again + batch_form(lay.n, lay.h, uc, column_form(&on_c, &lay, jc))),
+        ("batching_R", late + again + batch_form(lay_r.n, lay_r.h, ur, column_form(&on_r, &lay_r, jr))),
         ("opening_request", late + again + open_form(lay.h, lay.cols, false, run.trees)),
         ("opening_R", late - held_cells - keep + open_form(lay_r.h, lay_r.cols, true, run.trees)),
     ];
