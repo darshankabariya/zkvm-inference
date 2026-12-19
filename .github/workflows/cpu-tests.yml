@@ -4,15 +4,21 @@
 # workflow runs no guest: of build B's first slice it holds the prover and the verifier natively (crates/tensor), not
 # the tamper cases in the guest (crates/tensor-host, step 4).
 #
-# Its two longest pieces, crates/tensor's cargo test and crates/tensor-card's (part 1 of scripts/m20-local.sh), run
-# only when their inputs have not passed them before. The key of their inputs is the SHA-256 of the compilers'
-# versions and of the lines of `git ls-tree -r HEAD` (in a pull request HEAD is its merge into its base, which is what
-# is tested) for every tracked file but the documents (*.md), the Python (*.py) and the files of scripts/ other than
-# scripts/env.sh and scripts/m20-local.sh: their tests read none of those and run no program, which a step that always
-# runs holds. When both pieces pass, a marker is saved in the Actions cache under that key; a later run with the same
-# key skips them, and says so in the job's summary. A pull request's run reads the markers of its own runs and of
-# main's, never another pull request's. Every other step always runs. Run the workflow by hand
-# (`gh workflow run cpu-tests.yml --ref <branch>`) to run every step whatever the markers say.
+# The jobs run at once, each on its own machine, and none needs another's output; the job `cpu` waits for them all and
+# passes only if every one passed. `checks`: the documents' figures (step 1), no floating point (step 7), and the two
+# rules the shards rest on. `rust`: steps 2 and 6. `python`: step 5 and step 9's tests of the scripts. `verifiers`:
+# step 9's three verifiers. `gpu-kits`: the kits of roadmap items 13 to 15 without their crates' cargo tests
+# (scripts/m16-local.sh, scripts/m20-local.sh --no-cargo). `tensor` and `card`: crates/tensor's cargo test and
+# crates/tensor-card's (part 1 of scripts/m20-local.sh), the two longest, each cut into shards by test file or test.
+#
+# A shard of `tensor` or `card` runs only when its inputs have not passed it before. Its key is the SHA-256 of the
+# compilers' versions and of the lines of `git ls-tree -r HEAD` (in a pull request HEAD is its merge into its base,
+# which is what is tested) for every tracked file but the documents (*.md), the Python (*.py) and scripts/: their tests
+# read none of those and run no program, which the job `checks` holds. When a shard passes, a marker is saved in the
+# Actions cache under its key; a later run with the same key skips it, and says so in the job's summary. A pull
+# request's run reads the markers of its own runs and of main's, never another pull request's. Run the workflow by
+# hand (`gh workflow run cpu-tests.yml --ref <branch>`) to run every step whatever the markers say. A new push to a pull
+# request cancels its run in progress; runs on main are never cancelled.
 name: CPU tests
 
 on:
@@ -22,105 +28,31 @@ on:
   workflow_dispatch:
     inputs:
       every_step:
-        description: "Run the two long pieces even if their inputs passed them before"
+        description: "Run the shards of tensor and card even if their inputs passed them before"
         type: boolean
         default: true
 
 permissions:
   contents: read
 
+# One group a pull request, whose new push cancels its run in progress; a run of any other event is a group of its own.
+concurrency:
+  group: cpu-tests-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  cpu:
+  checks:
+    name: "checks: figures, documents and the shards' rules"
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       # The whole history: model/m10_touched.py and model/m12_stage2.py --touched count lines between commits.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-
-      - name: Rust, stable
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-            model/kernels/target
-            crates/verifier/target
-            crates/verifier-gemma3/target
-            crates/tensor-model-verifier/target
-            crates/tensor/target
-            crates/tensor-gpu/target
-            crates/tensor-card/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: "The two long pieces: the key of their inputs"
-        id: key
-        run: |
-          set -euo pipefail
-          git ls-tree -r HEAD | awk -F '\t' '
-            $2 ~ /\.(md|py)$/ { next }
-            $2 ~ /^scripts\// && $2 != "scripts/env.sh" && $2 != "scripts/m20-local.sh" { next }
-            { print }' > "$RUNNER_TEMP/rust-inputs.txt"
-          { rustc -V; cargo -V; c++ --version | sed -n 1p; } > "$RUNNER_TEMP/rust-tools.txt"
-          cat "$RUNNER_TEMP/rust-tools.txt"
-          echo "$(wc -l < "$RUNNER_TEMP/rust-inputs.txt") of $(git ls-tree -r HEAD | wc -l) tracked files are in the key"
-          key="rust-passed-v1-$(cat "$RUNNER_TEMP/rust-tools.txt" "$RUNNER_TEMP/rust-inputs.txt" | sha256sum | cut -d ' ' -f 1)"
-          echo "$key"
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-
-      # The key leaves out *.md, *.py and most of scripts/. This holds that the crates the two pieces build, and every
-      # crate their manifests reach by path, name no such file and start no program.
-      - name: "The two long pieces: their crates read no document, Python file or script, and run no program"
-        run: |
-          set -euo pipefail
-          crates=(crates/tensor crates/tensor-card crates/model crates/gemma3 crates/llama3 crates/claim)
-          top=$(pwd -P)
-          bad=0
-          manifests=(); sources=()
-          for c in "${crates[@]}"; do manifests+=(":(glob)$c/**/Cargo.toml"); sources+=(":(glob)$c/**/*.rs"); done
-          while IFS= read -r toml; do
-            for dep in $(sed -nE 's/(^|.*[^A-Za-z_-])path *= *"([^"]+)".*/\2/p' "$toml"); do
-              case "$dep" in *.rs) continue ;; esac
-              real=$(cd "$(dirname "$toml")/$dep" && pwd -P) || { echo "::error::$toml: $dep is not a folder"; bad=1; continue; }
-              in=0
-              for c in "${crates[@]}"; do case "${real#"$top"/}/" in "$c"/*) in=1 ;; esac; done
-              if [ "$in" = 0 ]; then
-                echo "::error::$toml depends on $dep, which this step's list of crates lacks: add it to the list"
-                bad=1
-              fi
-            done
-          done < <(git ls-files -- "${manifests[@]}")
-          found=0
-          git grep -nE '\.(md|py)"|["/]scripts/|Command::|process::(Command|\{)' -- "${sources[@]}" || found=$?
-          case "$found" in
-            0) echo "::error::The lines above name a document, a Python file or a script, or start a program, in a crate" \
-                 "whose tests run only when the key of their inputs is new, and the key leaves such files out. Take the" \
-                 "file into the key (the step before this one) and change this search to match, or read the data from a" \
-                 "file the key holds."
-               bad=1 ;;
-            1) ;;
-            *) echo "::error::git grep failed"; exit 1 ;;
-          esac
-          [ "$bad" = 0 ]
-          echo "ok: $(git ls-files -- "${sources[@]}" | wc -l) files of ${crates[*]}"
-
-      - name: "The two long pieces: have these inputs passed them before?"
-        id: marker
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.ci-rust-passed
-          key: ${{ steps.key.outputs.key }}
-          lookup-only: true
 
       - name: "Step 1: the cost model scripts; the public documents' figures and numbers against the records"
         run: |
@@ -147,55 +79,98 @@ jobs:
             python3 -I $c >/dev/null
           done
 
-      - name: "Step 2: the packed kernel equals the plain loop"
-        run: cd model/kernels && cargo test --release
-
-      - name: "Step 3: build B's first slice, one block and a whole request natively, every check of their verifiers (crates/tensor, no SP1)"
-        id: tensor
-        if: steps.marker.outputs.cache-hit != 'true' || inputs.every_step == true
-        run: cd crates/tensor && cargo test --release --locked
-
-      - name: "Step 3: the kit of roadmap item 13 (the host's code, clang's syntax check, the rental's scripts)"
-        run: scripts/m16-local.sh
-
-      - name: "Step 3: the kit of roadmap items 14 and 15, part 1: the host's passes against the CPU prover (crates/tensor-card)"
-        id: card
-        if: steps.marker.outputs.cache-hit != 'true' || inputs.every_step == true
-        run: scripts/m20-local.sh --cargo
-
-      # Saved as soon as both long pieces have passed, so that a later step's failure does not make them run again. An
-      # `if:` without a status function keeps success(): nothing is saved after a failure. The tree must still be the
-      # commit's, as the key says.
-      - name: "The two long pieces passed: the marker of their inputs"
-        id: passed
-        if: steps.marker.outputs.cache-hit != 'true'
-        env:
-          KEY: ${{ steps.key.outputs.key }}
+      - name: "Step 7, first half: no floating point in crates/model, crates/gemma3, crates/check"
         run: |
-          set -euo pipefail
-          if git diff --quiet HEAD --; then
-            echo "$KEY $GITHUB_SHA run $GITHUB_RUN_ID" > ~/.ci-rust-passed
-            echo "save=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::A tracked file differs from HEAD after the tests: no marker saved"
-            git status --short
+          if grep -rnE '\bf(32|64)\b' crates/model/src crates/gemma3/src crates/check/src; then
+            echo "floating-point type found" >&2
+            exit 1
           fi
 
-      - name: "The two long pieces passed: save the marker"
-        if: steps.passed.outputs.save == 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.ci-rust-passed
-          key: ${{ steps.key.outputs.key }}
-
-      - name: "Step 3: the kit of roadmap items 14 and 15, parts 2 to 4: clang's syntax check of the card's code, the figures' and the rental's scripts"
-        run: scripts/m20-local.sh --no-cargo
-
-      - name: "Step 5: the integer models in Python (NumPy only)"
+      # The key of the jobs tensor and card leaves out *.md, *.py and scripts/. This holds that the crates they build,
+      # and every crate their manifests reach by path, name no such file and start no program.
+      - name: "The crates of the jobs tensor and card read no document, Python file or script, and run no program"
         run: |
-          python3 -m pip install uv==0.12.23
-          scripts/m1-setup.sh --env-only
-          convert/.venv/bin/python -I -m unittest discover -s convert/tests
+          set -euo pipefail
+          crates=(crates/tensor crates/tensor-card crates/model crates/gemma3 crates/llama3 crates/claim)
+          top=$(pwd -P)
+          bad=0
+          manifests=(); sources=()
+          for c in "${crates[@]}"; do manifests+=(":(glob)$c/**/Cargo.toml"); sources+=(":(glob)$c/**/*.rs"); done
+          while IFS= read -r toml; do
+            for dep in $(sed -nE 's/(^|.*[^A-Za-z_-])path *= *"([^"]+)".*/\2/p' "$toml"); do
+              case "$dep" in *.rs) continue ;; esac
+              real=$(cd "$(dirname "$toml")/$dep" && pwd -P) || { echo "::error::$toml: $dep is not a folder"; bad=1; continue; }
+              in=0
+              for c in "${crates[@]}"; do case "${real#"$top"/}/" in "$c"/*) in=1 ;; esac; done
+              if [ "$in" = 0 ]; then
+                echo "::error::$toml depends on $dep, which this step's list of crates lacks: add it to the list"
+                bad=1
+              fi
+            done
+          done < <(git ls-files -- "${manifests[@]}")
+          found=0
+          git grep -nE '\.(md|py)"|["/]scripts/|Command::|process::(Command|\{)' -- "${sources[@]}" || found=$?
+          case "$found" in
+            0) echo "::error::The lines above name a document, a Python file or a script, or start a program, in a crate" \
+                 "whose tests run only when the key of their inputs is new, and the key leaves such files out. Take the" \
+                 "file into the key (the step 'The key of its inputs' of the jobs tensor and card) and change this search" \
+                 "to match, or read the data from a file the key holds."
+               bad=1 ;;
+            1) ;;
+            *) echo "::error::git grep failed"; exit 1 ;;
+          esac
+          [ "$bad" = 0 ]
+          echo "ok: $(git ls-files -- "${sources[@]}" | wc -l) files of ${crates[*]}"
+
+      # Each test file of tensor-model-prove is in exactly one shard of the job tensor (its other packages run whole in
+      # the shard `rest`); each test the job card runs alone is skipped by its shard `rest`, and is the only test of its
+      # name.
+      - name: "Every test is in a shard of the jobs tensor and card"
+        run: |
+          set -euo pipefail
+          wf=.github/workflows/cpu-tests.yml
+          bad=0
+          for f in crates/tensor/model-prove/tests/*.rs; do
+            t=$(basename "$f" .rs)
+            n=$( (grep -oE -- "--test $t( |$)" "$wf" || true) | wc -l | tr -d ' ')
+            if [ "$n" != 1 ]; then echo "::error::$f is in $n shards of the job tensor, not 1"; bad=1; fi
+          done
+          alone=$( (grep -oE -- '--exact [a-z0-9_]+' "$wf" || true) | cut -d ' ' -f 2 | sort)
+          skipped=$( (grep -oE -- '--skip [a-z0-9_]+' "$wf" || true) | cut -d ' ' -f 2 | sort)
+          if [ "$alone" != "$skipped" ]; then
+            echo "::error::the shard rest of the job card must skip exactly the tests its other shards run alone"; bad=1
+          fi
+          for t in $alone; do
+            n=$( (git grep -hE "fn $t\(" -- ':(glob)crates/tensor-card/**/*.rs' || true) | wc -l | tr -d ' ')
+            if [ "$n" != 1 ]; then echo "::error::$n tests of crates/tensor-card are named $t, not 1"; bad=1; fi
+          done
+          [ "$bad" = 0 ]
+          files=$(ls crates/tensor/model-prove/tests/*.rs | wc -l | tr -d ' ')
+          echo "ok: $files test files of tensor-model-prove; $(echo $alone | wc -w | tr -d ' ') tests of crates/tensor-card alone"
+
+  rust:
+    name: "rust: the integer models, the check and the packed kernel"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rust, stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            model/kernels/target
+          key: cargo-${{ runner.os }}-rust-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: "Step 2: the packed kernel equals the plain loop"
+        run: cd model/kernels && cargo test --release
 
       - name: "Step 6: the top-level workspace (overflow checks on), and the variant of M13 natively"
         run: |
@@ -204,18 +179,27 @@ jobs:
           cargo test -p intgpt2-check --features sums-uint256
           cargo test -p intgpt2-check --features sums-uint256-selftest
 
-      - name: "Step 7, first half: no floating point in crates/model, crates/gemma3, crates/check"
-        run: |
-          if grep -rnE '\bf(32|64)\b' crates/model/src crates/gemma3/src crates/check/src; then
-            echo "floating-point type found" >&2
-            exit 1
-          fi
 
-      - name: "Step 9: the three verifiers; the scripts' tests on made-up input"
+  python:
+    name: "python: the integer models and the scripts' tests"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: "Step 5: the integer models in Python (NumPy only)"
         run: |
-          (cd crates/verifier && cargo test --release)
-          (cd crates/verifier-gemma3 && cargo test --release)
-          (cd crates/tensor-model-verifier && cargo test --release)
+          python3 -m pip install uv==0.12.23
+          scripts/m1-setup.sh --env-only
+          convert/.venv/bin/python -I -m unittest discover -s convert/tests
+
+      - name: "Step 9: the scripts' tests on made-up input"
+        run: |
           python3 -I tests/m5/test_scripts.py
           python3 -I tests/m5/test_m5_proof.py
           python3 -I tests/m5/test_m12_proofs.py
@@ -234,21 +218,322 @@ jobs:
           python3 -I tests/programs/test_programs.py
           python3 -I tests/release/test_verify_release_b.py
 
-      - name: "The two long pieces: what they did"
+  verifiers:
+    name: "verifiers: the three verifiers"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rust, stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/verifier/target
+            crates/verifier-gemma3/target
+            crates/tensor-model-verifier/target
+          key: cargo-${{ runner.os }}-verifiers-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: "Step 9: the three verifiers (crates/verifier, crates/verifier-gemma3, crates/tensor-model-verifier)"
+        run: |
+          (cd crates/verifier && cargo test --release)
+          (cd crates/verifier-gemma3 && cargo test --release)
+          (cd crates/tensor-model-verifier && cargo test --release)
+
+  gpu-kits:
+    name: "gpu-kits: the kits of roadmap items 13 to 15, without crates/tensor-card's cargo test"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Rust, stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/tensor-gpu/target
+          key: cargo-${{ runner.os }}-kits-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: "Step 3: the kit of roadmap item 13 (the host's code, clang's syntax check, the rental's scripts)"
+        run: scripts/m16-local.sh
+
+      - name: "Step 3: the kit of roadmap items 14 and 15, parts 2 to 4: clang's syntax check of the card's code, the figures' and the rental's scripts"
+        run: scripts/m20-local.sh --no-cargo
+
+  tensor:
+    name: "tensor (${{ matrix.part }})"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: llama3
+            what: "Step 3: crates/tensor, tensor-model-prove's tests/llama3.rs"
+            run: cargo test --release --locked -p tensor-model-prove --test llama3
+          - part: gemma3-model
+            what: "Step 3: crates/tensor, tensor-model-prove's tests/gemma3.rs and tests/model.rs"
+            run: cargo test --release --locked -p tensor-model-prove --test gemma3 --test model
+          - part: rest
+            what: "Step 3: crates/tensor, the rest of tensor-model-prove and every other package"
+            run: >-
+              { cargo test --release --locked -p tensor-model-prove --lib --test mapped --test rstream
+              --test second_quotient --test widths
+              && cargo test --release --locked -p tensor-model-prove --doc
+              && cargo test --release --locked --workspace --exclude tensor-model-prove; }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rust, stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/tensor/target
+          key: cargo-${{ runner.os }}-tensor-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: "The key of its inputs"
+        id: key
+        env:
+          PIECE: ${{ github.job }}-${{ matrix.part }}
+        run: |
+          set -euo pipefail
+          git ls-tree -r HEAD | awk -F '\t' '
+            $2 ~ /\.(md|py)$/ { next }
+            $2 ~ /^scripts\// { next }
+            { print }' > "$RUNNER_TEMP/rust-inputs.txt"
+          { rustc -V; cargo -V; c++ --version | sed -n 1p; } > "$RUNNER_TEMP/rust-tools.txt"
+          cat "$RUNNER_TEMP/rust-tools.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/rust-inputs.txt") of $(git ls-tree -r HEAD | wc -l) tracked files are in the key"
+          key="$PIECE-passed-v1-$(cat "$RUNNER_TEMP/rust-tools.txt" "$RUNNER_TEMP/rust-inputs.txt" | sha256sum | cut -d ' ' -f 1)"
+          echo "$key"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: "Have these inputs passed this shard before?"
+        id: marker
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ci-rust-passed
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+      - name: "${{ matrix.what }}"
+        id: tests
+        if: steps.marker.outputs.cache-hit != 'true' || inputs.every_step == true
+        working-directory: crates/tensor
+        env:
+          EXPECT: ${{ matrix.expect }}
+        run: |
+          set -euo pipefail
+          ${{ matrix.run }} 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          if [ -n "$EXPECT" ] && ! grep -q "^test result: ok. $EXPECT;" "$RUNNER_TEMP/tests.log"; then
+            echo "::error::this shard runs one test by its exact name, and the test did not run as '$EXPECT': was it renamed?"
+            exit 1
+          fi
+
+      # Saved as soon as the shard has passed. An `if:` without a status function keeps success(): nothing is saved after
+      # a failure. The tree must still be the commit's, as the key says.
+      - name: "Passed: the marker of these inputs"
+        id: passed
+        if: steps.marker.outputs.cache-hit != 'true'
+        env:
+          KEY: ${{ steps.key.outputs.key }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD --; then
+            echo "$KEY $GITHUB_SHA run $GITHUB_RUN_ID" > ~/.ci-rust-passed
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::A tracked file differs from HEAD after the tests: no marker saved"
+            git status --short
+          fi
+
+      - name: "Passed: save the marker"
+        if: steps.passed.outputs.save == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ci-rust-passed
+          key: ${{ steps.key.outputs.key }}
+
+      - name: "What this shard did"
         if: always()
         env:
           KEY: ${{ steps.key.outputs.key }}
           HIT: ${{ steps.marker.outputs.cache-hit }}
-          TENSOR: ${{ steps.tensor.outcome }}
-          CARD: ${{ steps.card.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
           SAVED: ${{ steps.passed.outputs.save }}
+          SHARD: ${{ github.job }} (${{ matrix.part }})
         run: |
-          if [ "$TENSOR" = skipped ] && [ "$CARD" = skipped ] && [ "$HIT" = true ]; then
-            line="skipped: these inputs passed them before"
+          if [ "$TESTS" = skipped ] && [ "$HIT" = true ]; then
+            line="skipped: these inputs passed it before"
           else
-            line="crates/tensor ${TENSOR:-not reached}, crates/tensor-card ${CARD:-not reached}"
+            line="${TESTS:-not reached}"
             if [ "$SAVED" = true ]; then line="$line; marker saved"
             elif [ "$HIT" = true ]; then line="$line; the marker was there already"
             else line="$line; no marker saved"; fi
           fi
-          echo "The two long Rust pieces (crates/tensor, crates/tensor-card): $line. Key \`${KEY:-none}\`." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$SHARD: $line. Key \`${KEY:-none}\`." | tee -a "$GITHUB_STEP_SUMMARY"
+
+  card:
+    name: "card (${{ matrix.part }})"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: engine-gpt2
+            what: "Step 3: crates/tensor-card, the engine on the synthetic models of GPT-2's template"
+            run: cargo test --release --locked --test engine -- --exact the_tables_passes_give_the_cpus_proof_on_the_synthetic_models
+            expect: 1 passed
+          - part: engine-gemma3
+            what: "Step 3: crates/tensor-card, the engine on the synthetic models of Gemma 3's form"
+            run: cargo test --release --locked --test engine -- --exact the_tables_passes_give_the_cpus_proof_on_the_synthetic_gemma3_models
+            expect: 1 passed
+          - part: engine-llama3
+            what: "Step 3: crates/tensor-card, the engine on the synthetic models of Llama 3's form"
+            run: cargo test --release --locked --test engine -- --exact the_tables_passes_give_the_cpus_proof_on_the_synthetic_llama3_models
+            expect: 1 passed
+          - part: rest
+            what: "Step 3: crates/tensor-card, every other test"
+            run: >-
+              cargo test --release --locked -- --exact
+              --skip the_tables_passes_give_the_cpus_proof_on_the_synthetic_models
+              --skip the_tables_passes_give_the_cpus_proof_on_the_synthetic_gemma3_models
+              --skip the_tables_passes_give_the_cpus_proof_on_the_synthetic_llama3_models
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rust, stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/tensor-card/target
+          key: cargo-${{ runner.os }}-card-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: "The key of its inputs"
+        id: key
+        env:
+          PIECE: ${{ github.job }}-${{ matrix.part }}
+        run: |
+          set -euo pipefail
+          git ls-tree -r HEAD | awk -F '\t' '
+            $2 ~ /\.(md|py)$/ { next }
+            $2 ~ /^scripts\// { next }
+            { print }' > "$RUNNER_TEMP/rust-inputs.txt"
+          { rustc -V; cargo -V; c++ --version | sed -n 1p; } > "$RUNNER_TEMP/rust-tools.txt"
+          cat "$RUNNER_TEMP/rust-tools.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/rust-inputs.txt") of $(git ls-tree -r HEAD | wc -l) tracked files are in the key"
+          key="$PIECE-passed-v1-$(cat "$RUNNER_TEMP/rust-tools.txt" "$RUNNER_TEMP/rust-inputs.txt" | sha256sum | cut -d ' ' -f 1)"
+          echo "$key"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: "Have these inputs passed this shard before?"
+        id: marker
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ci-rust-passed
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+      - name: "${{ matrix.what }}"
+        id: tests
+        if: steps.marker.outputs.cache-hit != 'true' || inputs.every_step == true
+        working-directory: crates/tensor-card
+        env:
+          EXPECT: ${{ matrix.expect }}
+        run: |
+          set -euo pipefail
+          ${{ matrix.run }} 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          if [ -n "$EXPECT" ] && ! grep -q "^test result: ok. $EXPECT;" "$RUNNER_TEMP/tests.log"; then
+            echo "::error::this shard runs one test by its exact name, and the test did not run as '$EXPECT': was it renamed?"
+            exit 1
+          fi
+
+      # Saved as soon as the shard has passed. An `if:` without a status function keeps success(): nothing is saved after
+      # a failure. The tree must still be the commit's, as the key says.
+      - name: "Passed: the marker of these inputs"
+        id: passed
+        if: steps.marker.outputs.cache-hit != 'true'
+        env:
+          KEY: ${{ steps.key.outputs.key }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD --; then
+            echo "$KEY $GITHUB_SHA run $GITHUB_RUN_ID" > ~/.ci-rust-passed
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::A tracked file differs from HEAD after the tests: no marker saved"
+            git status --short
+          fi
+
+      - name: "Passed: save the marker"
+        if: steps.passed.outputs.save == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ci-rust-passed
+          key: ${{ steps.key.outputs.key }}
+
+      - name: "What this shard did"
+        if: always()
+        env:
+          KEY: ${{ steps.key.outputs.key }}
+          HIT: ${{ steps.marker.outputs.cache-hit }}
+          TESTS: ${{ steps.tests.outcome }}
+          SAVED: ${{ steps.passed.outputs.save }}
+          SHARD: ${{ github.job }} (${{ matrix.part }})
+        run: |
+          if [ "$TESTS" = skipped ] && [ "$HIT" = true ]; then
+            line="skipped: these inputs passed it before"
+          else
+            line="${TESTS:-not reached}"
+            if [ "$SAVED" = true ]; then line="$line; marker saved"
+            elif [ "$HIT" = true ]; then line="$line; the marker was there already"
+            else line="$line; no marker saved"; fi
+          fi
+          echo "$SHARD: $line. Key \`${KEY:-none}\`." | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The check that merges read: it passes only if every job above passed.
+  cpu:
+    name: cpu
+    if: ${{ !cancelled() }}
+    needs: [checks, rust, python, verifiers, gpu-kits, tensor, card]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: "Every job passed"
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"' | tee "$RUNNER_TEMP/results.txt"
+          if grep -qv ': success$' "$RUNNER_TEMP/results.txt"; then
+            echo "::error::not every job passed"
+            exit 1
+          fi

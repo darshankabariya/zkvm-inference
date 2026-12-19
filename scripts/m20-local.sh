@@ -34,8 +34,8 @@
 #   scripts/m20-local.sh               all four parts (scripts/test-all.sh runs it so)
 #   scripts/m20-local.sh --cargo       part 1 only
 #   scripts/m20-local.sh --no-cargo    parts 2 to 4
-# CI (.github/workflows/cpu-tests.yml) runs the two halves apart: part 1 only when its inputs have not passed it
-# before, parts 2 to 4 always. Any other argument is refused.
+# CI (.github/workflows/cpu-tests.yml) runs parts 2 to 4 with --no-cargo, and part 1's cargo test itself, in shards.
+# Any other argument is refused.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"

@@ -4620,28 +4620,42 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   (both in `scripts/test-all.sh`), `tests/m20/test_m40.py` (in `scripts/m20-local.sh`); `CHANGELOG.md`,
   `crates/README.md`, `CLAUDE.md`, `research/evidence/sp1-findings.md` (H26). No security claim.
 
-## 19 Dec 2026: CI skips its two long pieces when their inputs passed before
+## 19 Dec 2026: CI in parallel jobs, its long shards skipped when their inputs passed before
 
-- **Why.** In the run of the pull request of M40 (#65), on 19 Dec 2026, the job `cpu` took 2,875 s, of which
-  `crates/tensor`'s `cargo test` 887 s and `crates/tensor-card`'s, part 1 of `scripts/m20-local.sh`, 1,417 s
-  (measured: the step times and the log's timestamps of GitHub's run 50409791897). A change of documents or scripts
-  waited for both, though neither reads a document, a Python file or a script.
-- **What changed.** `.github/workflows/cpu-tests.yml` computes a key over the inputs of those two pieces: the SHA-256 of
-  `rustc -V`, `cargo -V` and the C++ compiler's version (the build script of `crates/tensor-card` compiles
-  `ffi/host.cpp` with it), and of the lines of `git ls-tree -r HEAD` for every tracked file but `*.md`, `*.py` and the
-  files of `scripts/` other than `scripts/env.sh` and `scripts/m20-local.sh`; the word `v1` in the key changes with
-  the scheme. When both pieces pass, a marker is saved in the Actions cache under the key, before the later steps, so a
-  later step's failure does not make them run again; nothing is saved after a failure, nor when a tracked file differs
-  from HEAD after the tests. A run whose key has a marker skips the two pieces and runs every other step. A pull
-  request's run reads the markers saved by its own runs and by runs on `main`, and no other pull request's; a run on
-  `main` reads only `main`'s (GitHub's documentation, "Dependency caching", "Restrictions for accessing a cache",
-  https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching , read 19 Dec 2026). The
-  job's summary says whether the two ran or were skipped, with the key. Running the workflow by hand runs every step.
-- **What holds the exclusions.** A step that always runs fails when a `.rs` file of `crates/tensor`,
-  `crates/tensor-card`, `crates/model`, `crates/gemma3`, `crates/llama3` or `crates/claim` holds a string ending
-  `.md"` or `.py"`, a path through `scripts/`, or starts a program, and when a manifest of theirs reaches by path a
-  crate outside that list. On 19 Dec 2026 their tests read only `tests/fixtures/`, `tests/vectors/`,
-  `tests/requests/`, `descriptions/` by their `.txt` names, and `out/` where a weights file is (CI makes none).
+- **Why.** In the run of the pull request of M40 (#65), on 19 Dec 2026, the one job `cpu` took 2,875 s, its steps one
+  after another, of which `crates/tensor`'s `cargo test` 887 s and `crates/tensor-card`'s, part 1 of
+  `scripts/m20-local.sh`, 1,417 s (measured: the step times and the log's timestamps of GitHub's run 50409791897). In
+  that run `tests/engine.rs` of `crates/tensor-card` took 1,237 s, and of `crates/tensor`, `tests/llama3.rs` 215 s,
+  `tests/checks.rs` 138 s, `tests/gemma3.rs` 110 s and `tests/model.rs` 81 s (measured, the log's lines `test
+  result`). A change of documents or scripts waited for all of it, though neither crate reads a document, a Python
+  file or a script.
+- **The jobs.** `.github/workflows/cpu-tests.yml` runs its steps as jobs at once, each on its own machine; none needs
+  another's output, and the job `cpu`, which merges read, needs them all and passes only if every one passed (`if:
+  !cancelled()`, so a failed job still gets its verdict). `checks`: steps 1 and 7, and the rules below. `rust`: steps 2
+  and 6. `python`: step 5 and step 9's tests of the scripts. `verifiers`: step 9's three verifiers. `gpu-kits`:
+  `scripts/m16-local.sh` and `scripts/m20-local.sh --no-cargo`. `tensor`, three shards: `tensor-model-prove`'s
+  `tests/llama3.rs`; its `tests/gemma3.rs` and `tests/model.rs`; the rest of it and every other package. `card`, four
+  shards: the three tests of `tests/engine.rs` on the synthetic models of each template, each alone by its exact name,
+  and every other test, which skips those three by name. Listed with `cargo test -- --list` on the laptop, the shards
+  hold the whole command's 99 tests of `crates/tensor` and 39 of `crates/tensor-card`, each once. A new push to a pull
+  request cancels its run in progress; a run on `main` is never cancelled. What each test checks is unchanged.
+- **The markers.** Each shard of `tensor` and `card` has a key over its inputs: the SHA-256 of `rustc -V`, `cargo -V`
+  and the C++ compiler's version (the build script of `crates/tensor-card` compiles `ffi/host.cpp` with it), and of
+  the lines of `git ls-tree -r HEAD` for every tracked file but `*.md`, `*.py` and `scripts/`, under the shard's name
+  and the word `v1`, which changes with the scheme. When the shard passes, a marker is saved in the Actions cache under
+  its key; nothing is saved after a failure, nor when a tracked file differs from HEAD after the tests. A run whose key
+  has a marker skips that shard's tests. A pull request's run reads the markers saved by its own runs and by runs on
+  `main`, and no other pull request's; a run on `main` reads only `main`'s (GitHub's documentation, "Dependency
+  caching", "Restrictions for accessing a cache",
+  https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching , read 19 Dec 2026). Each
+  shard's summary says whether it ran or was skipped, with its key. Running the workflow by hand runs every shard.
+- **What holds them.** The job `checks` fails when a `.rs` file of `crates/tensor`, `crates/tensor-card`,
+  `crates/model`, `crates/gemma3`, `crates/llama3` or `crates/claim` holds a string ending `.md"` or `.py"`, a path
+  through `scripts/`, or starts a program, or when a manifest of theirs reaches by path a crate outside that list. On
+  19 Dec 2026 their tests read only `tests/fixtures/`, `tests/vectors/`, `tests/requests/`, `descriptions/` by their
+  `.txt` names, and `out/` where a weights file is (CI makes none). It also fails when a test file of
+  `tensor-model-prove` is in no shard of `tensor` or in two, when the shard `rest` of `card` does not skip exactly the
+  tests the others run alone, or when such a test's name is not unique in the crate; a shard that runs one test alone
+  fails if that test did not run.
 - **`scripts/m20-local.sh`** takes `--cargo` (part 1) or `--no-cargo` (parts 2 to 4); with no argument it runs the
-  four as before, with the same lines, as `scripts/test-all.sh` and `scripts/m20-bundle.sh` run it. What the tests
-  check is unchanged.
+  four as before, with the same lines, as `scripts/test-all.sh` and `scripts/m20-bundle.sh` run it.
