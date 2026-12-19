@@ -33,6 +33,13 @@
 //! N below the model's blocks); `off`, the default, keeps milestone M36's engine. The proof is the same bytes in
 //! every setting. The line `card_memory` gives the setting and each block's makings.
 //!
+//! Milestone M40: `CARD_SP1=after` has `card-session` make every request's tensor proof first and SP1's proofs after
+//! them, the card given back between (the pool of the passes' buffers trimmed, the table's own buffers freed), so that
+//! SP1's GPU server never sits beside the engine's memory; `beside`, the default, keeps milestone M35's order. A
+//! session hashes the weights file once. The tensor proofs and claims are the same bytes in either order, and so are
+//! SP1's public values. The line `card_session_before_sp1` gives the card's memory just before SP1's client starts,
+//! and `card_session_setup` the order.
+//!
 //! **No security claim.** `VERIFIED` means that SP1's verifier accepts the proof for the program it names and
 //! that the public values are the claim, `C` and the SHA-256 of the model's description.
 use std::time::Instant;
@@ -49,7 +56,10 @@ use tensor_model_prove::rotary as rot_w;
 use tensor_model_prove::witness::{prepare_with, Prepared, RData, Statement};
 use tensor_verify::verifier::Stage;
 
-use crate::model::{c_of, checked_request, description, held_to, int_of, int_static, mb, piece_of, public_values, r_for, read, stdin, weights_of, Int, Request};
+use crate::model::{
+    c_of, checked_request, checked_request_hashed, description, held_to, int_of, int_static, mb, piece_of, public_values, r_for, r_for_hashed, read, stdin, weights_of, Int, Request,
+};
+use crate::memory::{sp1_of, Sp1};
 use crate::{client, digest_bytes, hex, peak_rss_bytes, words, Native, MODEL_ELF};
 
 /// The table the passes run with: the card's with the feature `card`, the host's otherwise.
@@ -510,12 +520,14 @@ async fn sp1_one<P: Prover>(
     let file = read(out)?;
     let want = public_values(claim, &c_of(proof)?, desc);
     let equal = proved.public_values.to_vec() == want;
+    // Milestone M40: the public values' SHA-256 too, so that a session's two orders can be held to each other.
     println!(
-        "RESULT card_sp1_prove backend={backend} kind=compressed setup_s={setup_s:.3} prove_s={prove_s:.3} proof_bytes={} proof_sha256={} public_values_bytes={} public_values_equal_claim_C_description={}",
+        "RESULT card_sp1_prove backend={backend} kind=compressed setup_s={setup_s:.3} prove_s={prove_s:.3} proof_bytes={} proof_sha256={} public_values_bytes={} public_values_equal_claim_C_description={} public_values_sha256={}",
         file.len(),
         hex(&Sha256::digest(&file)),
         want.len(),
-        if equal { "yes" } else { "no" }
+        if equal { "yes" } else { "no" },
+        hex(&Sha256::digest(proved.public_values.as_slice()))
     );
     if !equal {
         return Err("the public values are not the claim, C and the description's SHA-256".into());
@@ -523,21 +535,35 @@ async fn sp1_one<P: Prover>(
     Ok(())
 }
 
-/// `tensor card-session WEIGHTS PIECE OUTDIR cuda|cpu REQUEST...`: the requests of a session proved one after
-/// another in one process. Once: the description, the weights file, `R`'s values and `R`'s commitment (the one
-/// `tensor model-root` saved beside the file, else made), the card's context, SP1's client and the key's set-up.
-/// Then for each request, in order, numbered from 0: the tensor proof with the card's passes, as `card-prove`
-/// makes it (the same function, the same bytes), and SP1's compressed proof, as `card-sp1-prove` makes it. The
-/// files are `OUTDIR/K.proof`, `OUTDIR/K.claim` and `OUTDIR/K.sp1`, each written under a temporary name and
-/// renamed, and written as soon as each is made: the line `card_session_request` for request K follows its three
-/// files. The lines of each request are those of `card-prove` and `card-sp1-prove`; a request's `commit_R_s`,
-/// `R_values_s` and `setup_s` are 0 (done once, on the line `card_session_setup`). A failed request stops the
-/// session with an error; the files of the requests before it stay.
+/// `tensor card-session WEIGHTS PIECE OUTDIR cuda|cpu REQUEST...`: the requests of a session proved in one process.
+/// Once: the description, the weights file and its SHA-256 (milestone M40: the requests' commitments and `R`'s saved
+/// tree are checked against it, the file hashed once a session), `R`'s values and `R`'s commitment (the one
+/// `tensor model-root` saved beside the file, else made), the card's context, SP1's client and the key's set-up. For
+/// each request, numbered from 0: the tensor proof with the card's passes, as `card-prove` makes it (the same
+/// function, the same bytes), and SP1's compressed proof, as `card-sp1-prove` makes it. The files are `OUTDIR/K.proof`,
+/// `OUTDIR/K.claim` and `OUTDIR/K.sp1`, each written under a temporary name and renamed, as soon as it is made; the
+/// line `card_session_request` for request K follows its three files. The lines of each request are those of
+/// `card-prove` and `card-sp1-prove`; a request's `commit_R_s`, `R_values_s` and `setup_s` are 0 (done once, on the
+/// line `card_session_setup`, whose `setup_s` is the session's set-up and nothing of its requests).
+///
+/// Milestone M40, `CARD_SP1` (the order of the session): `beside` or nothing, SP1's client (which starts SP1's GPU
+/// server) and the key first, then each request's tensor proof and SP1's proof in turn, as milestone M35 ran it;
+/// `after`, every request's tensor proof first, each kept in this process's memory, then the card given back (the
+/// pool of the passes' buffers trimmed to nothing and the table's own buffers freed, `tensor_card::card_memory`) and
+/// `R`'s values and tree dropped, and only then SP1's client, the key and the SP1 proofs, in order. Each tensor proof
+/// and claim is the same bytes in either order, and so are SP1's public values. The line `card_session_before_sp1`
+/// gives the card's memory just before SP1's client starts, in either order. A failed request stops the session with
+/// an error; the files of the requests before it stay (under `after`, their tensor proofs and claims, and no SP1
+/// proof). The prover and the order are refused before anything is read or written.
 pub async fn session_cmd(weights: &str, piece: &str, outdir: &str, backend: &str, requests: &[&str]) -> Result<(), String> {
     let session = Instant::now();
     if requests.is_empty() {
         return Err("card-session: no request".into());
     }
+    if !backend_of(backend) {
+        return Err(no_backend(backend));
+    }
+    let sp1 = sp1_of()?;
     let piece = piece_of(piece)?;
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
     let (trees, blocks, memory) = (trees_of()?, blocks_of()?, memory_of()?);
@@ -551,38 +577,85 @@ pub async fn session_cmd(weights: &str, piece: &str, outdir: &str, backend: &str
     memory_fits(memory, blocks, int)?;
     let load_s = start.elapsed().as_secs_f64();
     let start = Instant::now();
+    let sha: [u8; 32] = Sha256::digest(w.bytes).into();
+    let hash_s = start.elapsed().as_secs_f64();
+    let start = Instant::now();
     let rd = int.r_data(&w, &desc)?;
     let r_values_s = start.elapsed().as_secs_f64();
     let start = Instant::now();
-    let (com, from) = r_for(weights, w.bytes, &rd)?;
+    let (com, from) = r_for_hashed(weights, &sha, &rd)?;
     let commit_r_s = start.elapsed().as_secs_f64();
     tensor_card::warm(t);
     std::fs::create_dir_all(outdir).map_err(|e| format!("{outdir}: {e}"))?;
-    let s = Session { weights, bytes: w.bytes, int, desc, rd, r: Some(RCom { com, from }), piece, threads, which, trees, blocks, memory, card, outdir, requests };
+    let root = hex(&digest_bytes(&com.root()));
+    let mut s = Session {
+        weights,
+        bytes: w.bytes,
+        sha,
+        int,
+        desc,
+        rd: Some(rd),
+        r: Some(RCom { com, from }),
+        r_from: from,
+        root,
+        piece,
+        threads,
+        which,
+        trees,
+        blocks,
+        memory,
+        card,
+        outdir,
+        requests,
+        sp1,
+        hash_s,
+    };
     let loaded = [("load_s", load_s), ("R_values_s", r_values_s), ("commit_R_s", commit_r_s)];
+    // Milestone M40: with SP1's server after, every tensor proof first, kept here; the phase's seconds are no part of
+    // the set-up's.
+    let made = match sp1 {
+        Sp1::Beside => None,
+        Sp1::After => {
+            let start = Instant::now();
+            let tensors = tokio::task::block_in_place(|| (0..requests.len()).map(|k| tensor_one(&mut s, k, requests[k])).collect::<Result<Vec<_>, _>>())?;
+            Some((tensors, start.elapsed().as_secs_f64()))
+        }
+    };
+    before_sp1(&mut s);
     let start = Instant::now();
     match backend {
         #[cfg(feature = "cuda")]
         "cuda" => {
             let client = ProverClient::builder().cuda().build().await;
-            session_on(&client, backend, start.elapsed().as_secs_f64(), loaded, s, session).await
+            session_on(&client, backend, start.elapsed().as_secs_f64(), loaded, s, session, made).await
         }
         "cpu" => {
             let client = ProverClient::builder().cpu().build().await;
-            session_on(&client, backend, start.elapsed().as_secs_f64(), loaded, s, session).await
+            session_on(&client, backend, start.elapsed().as_secs_f64(), loaded, s, session, made).await
         }
         other => Err(no_backend(other)),
     }
+}
+
+/// Whether this build has the prover `backend` (`card-sp1-prove`'s words).
+fn backend_of(backend: &str) -> bool {
+    backend == "cpu" || (cfg!(feature = "cuda") && backend == "cuda")
 }
 
 /// What [`session_cmd`] loads once.
 struct Session<'a> {
     weights: &'a str,
     bytes: &'static [u8],
+    /// The weights file's SHA-256, taken once a session (milestone M40).
+    sha: [u8; 32],
     int: &'static Int<'static>,
     desc: Vec<u8>,
-    rd: RData,
+    /// `R`'s values and commitment, while tensor proofs are made: under `CARD_SP1=after` dropped before SP1's server
+    /// starts, which reads neither.
+    rd: Option<RData>,
     r: Option<RCom>,
+    r_from: &'static str,
+    root: String,
     piece: u32,
     threads: usize,
     which: &'static str,
@@ -592,67 +665,147 @@ struct Session<'a> {
     card: (String, u64),
     outdir: &'a str,
     requests: &'a [&'a str],
+    sp1: Sp1,
+    hash_s: f64,
 }
 
-/// [`session_cmd`] once SP1's client is built.
-async fn session_on<P: Prover>(client: &P, backend: &str, client_s: f64, loaded: [(&str, f64); 3], mut s: Session<'_>, session: Instant) -> Result<(), String> {
+/// A request's tensor proof in a session: what [`prove_request`] made, its files, and when; under `CARD_SP1=after` kept
+/// until SP1's proof of it.
+struct Tensor {
+    made: Made,
+    out: String,
+    claim_out: String,
+    sp1_out: String,
+    started: Instant,
+    seconds: f64,
+    from_unix: f64,
+    to_unix: f64,
+}
+
+/// Request `k` of a session, the file `path`: its tensor proof with the card's passes, as `card-prove` makes it (the
+/// same function, the same bytes), its proof and claim written. Its engine is dropped when it returns, its buffers
+/// back in the pool.
+fn tensor_one(s: &mut Session, k: usize, path: &str) -> Result<Tensor, String> {
+    let started = Instant::now();
+    let from_unix = unix_now();
+    let (out, claim_out, sp1_out) = (format!("{}/{k}.proof", s.outdir), format!("{}/{k}.claim", s.outdir), format!("{}/{k}.sp1", s.outdir));
+    let made = (|| -> Result<Made, String> {
+        let q = checked_request_hashed(s.bytes, &s.sha, path)?;
+        let mut eng = engine(table().0, Lay::Card, true, s.trees, s.blocks, s.memory);
+        tensor_card::profile::reset();
+        tensor_card::engine::bufs_reset();
+        let run = Run {
+            weights: s.weights,
+            bytes: s.bytes,
+            out: &out,
+            claim_out: &claim_out,
+            piece: s.piece,
+            threads: s.threads,
+            which: s.which,
+            lay: Lay::Card,
+            timed: false,
+            packed: true,
+            trees: s.trees,
+            card: s.card.clone(),
+            r_values: 0.0,
+        };
+        let rd = s.rd.as_ref().ok_or("R's values were dropped before this request")?;
+        prove_request(&run, s.int, &q, &s.desc, rd, &mut s.r, &mut eng)
+    })()
+    .map_err(|e| format!("request {k} ({path}): {e}"))?;
+    let seconds = started.elapsed().as_secs_f64();
+    Ok(Tensor { made, out, claim_out, sp1_out, started, seconds, from_unix, to_unix: unix_now() })
+}
+
+/// Just before SP1's client starts (milestone M40): under `CARD_SP1=after` the card given back and `R`'s values and
+/// tree dropped; in either order, the line `card_session_before_sp1` with the card's memory then (the pool's reserved
+/// memory before and after, the table's own buffers freed, the card's use, free and whole memory, every process's, in
+/// MB), its seconds and the machine's clock (seconds since 1970, UTC: the clock of a rented run's samples).
+fn before_sp1(s: &mut Session) {
+    let start = Instant::now();
+    let give = s.sp1 == Sp1::After;
+    let m = tensor_card::card_memory(give);
+    if give {
+        s.rd = None;
+        s.r = None;
+    }
+    let seconds = start.elapsed().as_secs_f64();
+    println!(
+        "RESULT card_session_before_sp1 sp1={} table={} given_back={} pool_before_MB={:.0} pool_after_MB={:.0} pool_given_back_MB={:.0} own_freed_MB={:.0} card_used_MB={:.0} card_free_MB={:.0} card_total_MB={:.0} seconds={seconds:.3} unix={:.3}",
+        s.sp1.word(),
+        s.which,
+        if give { "yes" } else { "no" },
+        mb(m.pool_before),
+        mb(m.pool_after),
+        mb(m.pool_before.saturating_sub(m.pool_after)),
+        mb(m.own_freed),
+        mb(m.total.saturating_sub(m.free)),
+        mb(m.free),
+        mb(m.total),
+        unix_now(),
+    );
+}
+
+/// [`session_cmd`] once SP1's client is built; `made`, under `CARD_SP1=after`, the session's tensor proofs and the
+/// seconds they took.
+async fn session_on<P: Prover>(
+    client: &P,
+    backend: &str,
+    client_s: f64,
+    loaded: [(&str, f64); 3],
+    mut s: Session<'_>,
+    session: Instant,
+    made: Option<(Vec<Tensor>, f64)>,
+) -> Result<(), String> {
     let (pk, sp1_setup_s) = setup_on(client).await?;
     println!("RESULT card_sp1_client backend={backend} client_s={client_s:.3}");
-    let setup_s = session.elapsed().as_secs_f64();
+    let (made, tensor_phase_s) = match made {
+        Some((m, secs)) => (Some(m.into_iter()), secs),
+        None => (None, 0.0),
+    };
+    let mut made = made;
+    let setup_s = session.elapsed().as_secs_f64() - tensor_phase_s;
     println!(
-        "RESULT card_session_setup backend={backend} requests={} piece={} table={} states_a_call={} {} client_s={client_s:.3} sp1_setup_s={sp1_setup_s:.3} setup_s={setup_s:.3} R_from={} R={} card_memory={}",
+        "RESULT card_session_setup backend={backend} requests={} piece={} table={} states_a_call={} {} client_s={client_s:.3} sp1_setup_s={sp1_setup_s:.3} setup_s={setup_s:.3} R_from={} R={} card_memory={} sp1={} hash_s={:.3}",
         s.requests.len(),
         s.piece,
         s.which,
         crate::native_width(),
         loaded.iter().map(|(k, v)| format!("{k}={v:.3}")).collect::<Vec<_>>().join(" "),
-        s.r.as_ref().map_or("", |r| r.from),
-        hex(&digest_bytes(&s.r.as_ref().expect("R's commitment is held").com.root())),
+        s.r_from,
+        s.root,
         memory_word(s.memory),
+        s.sp1.word(),
+        s.hash_s,
     );
     let requests = s.requests;
     for (k, path) in requests.iter().enumerate() {
-        let started = Instant::now();
-        let tensor_from = unix_now();
-        let (out, claim_out, sp1_out) = (format!("{}/{k}.proof", s.outdir), format!("{}/{k}.claim", s.outdir), format!("{}/{k}.sp1", s.outdir));
-        let made = tokio::task::block_in_place(|| -> Result<Made, String> {
-            let q = checked_request(s.bytes, path)?;
-            let t = s.int;
-            let mut eng = engine(table().0, Lay::Card, true, s.trees, s.blocks, s.memory);
-            tensor_card::profile::reset();
-            tensor_card::engine::bufs_reset();
-            let run = Run {
-                weights: s.weights,
-                bytes: s.bytes,
-                out: &out,
-                claim_out: &claim_out,
-                piece: s.piece,
-                threads: s.threads,
-                which: s.which,
-                lay: Lay::Card,
-                timed: false,
-                packed: true,
-                trees: s.trees,
-                card: s.card.clone(),
-                r_values: 0.0,
-            };
-            prove_request(&run, t, &q, &s.desc, &s.rd, &mut s.r, &mut eng)
-        })
-        .map_err(|e| format!("request {k} ({path}): {e}"))?;
-        let tensor_s = started.elapsed().as_secs_f64();
-        let (tensor_to, sp1_from) = (unix_now(), unix_now());
-        let start = Instant::now();
-        sp1_one(client, &pk, backend, 0.0, &s.desc, &made.claim, &made.proof, &sp1_out).await.map_err(|e| format!("request {k} ({path}): {e}"))?;
+        let tensor = match made.as_mut() {
+            Some(m) => m.next().ok_or("a tensor proof a request")?,
+            None => tokio::task::block_in_place(|| tensor_one(&mut s, k, path))?,
+        };
+        let (sp1_from, start) = (unix_now(), Instant::now());
+        sp1_one(client, &pk, backend, 0.0, &s.desc, &tensor.made.claim, &tensor.made.proof, &tensor.sp1_out).await.map_err(|e| format!("request {k} ({path}): {e}"))?;
         let sp1_s = start.elapsed().as_secs_f64();
         let sp1_to = unix_now();
+        // Beside, the request's whole time; after, its two proofs' (they are made apart).
+        let seconds = match s.sp1 {
+            Sp1::Beside => tensor.started.elapsed().as_secs_f64(),
+            Sp1::After => tensor.seconds + sp1_s,
+        };
         // Milestone M38: the clock of the machine's samples of the card (seconds since 1970, UTC), where each proof
         // started and ended.
         println!(
-            "RESULT card_session_request index={k} request={path} tensor_s={tensor_s:.3} sp1_s={sp1_s:.3} seconds={:.3} proof={out} claim={claim_out} sp1_proof={sp1_out} tensor_from_unix={tensor_from:.3} tensor_to_unix={tensor_to:.3} sp1_from_unix={sp1_from:.3} sp1_to_unix={sp1_to:.3}",
-            started.elapsed().as_secs_f64()
+            "RESULT card_session_request index={k} request={path} tensor_s={:.3} sp1_s={sp1_s:.3} seconds={seconds:.3} proof={} claim={} sp1_proof={} tensor_from_unix={:.3} tensor_to_unix={:.3} sp1_from_unix={sp1_from:.3} sp1_to_unix={sp1_to:.3}",
+            tensor.seconds, tensor.out, tensor.claim_out, tensor.sp1_out, tensor.from_unix, tensor.to_unix,
         );
     }
-    println!("RESULT card_session backend={backend} requests={} setup_s={setup_s:.3} seconds={:.3}", requests.len(), session.elapsed().as_secs_f64());
+    println!(
+        "RESULT card_session backend={backend} requests={} setup_s={setup_s:.3} seconds={:.3} sp1={}",
+        requests.len(),
+        session.elapsed().as_secs_f64(),
+        s.sp1.word()
+    );
     Ok(())
 }
 

@@ -73,6 +73,14 @@ struct Scratch {
         }
         return p;
     }
+    // Milestone M40: the buffer freed (made again when next asked for); its bytes.
+    u64 release() {
+        u64 had = bytes;
+        if (p) CK(cudaFree(p));
+        p = nullptr;
+        bytes = 0;
+        return had;
+    }
 };
 static Scratch g_params, g_partials, g_tables;
 
@@ -545,15 +553,37 @@ struct Encoder {
         run_stages<false>(tmp, h, nullptr, nullptr, 0);
         run_stages<true>(out, h + 1, tw, tmp, 1ull << h);
     }
+    // Milestone M40: its three buffers freed; their bytes.
+    u64 release() {
+        u64 had = ((u64)h + 1 + (2ull << h) + (1ull << h)) * sizeof(u64);
+        CK(cudaFree(roots));
+        CK(cudaFree(tw));
+        CK(cudaFree(tmp));
+        roots = tw = tmp = nullptr;
+        return had;
+    }
 };
 
+// The encoders made so far, one a height; at file scope since milestone M40, so that they can be given back.
+static std::map<u32, Encoder*> g_encoders;
+
 static Encoder& encoder(u32 h) {
-    static std::map<u32, Encoder*> all;
-    auto it = all.find(h);
-    if (it != all.end()) return *it->second;
+    auto it = g_encoders.find(h);
+    if (it != g_encoders.end()) return *it->second;
     Encoder* e = new Encoder(h);
-    all[h] = e;
+    g_encoders[h] = e;
     return *e;
+}
+
+// Milestone M40: every encoder freed, made again when next asked for; their bytes.
+static u64 release_encoders() {
+    u64 had = 0;
+    for (auto& kv : g_encoders) {
+        had += kv.second->release();
+        delete kv.second;
+    }
+    g_encoders.clear();
+    return had;
 }
 
 static void cardd_encode(const void* col, u32 es, u32 h, u64* out) { ONE_CALLER; encoder(h).encode(col, es, out); }
@@ -1342,4 +1372,34 @@ extern "C" u64 cardd_peak(void) {
     uint64_t high = 0;
     CK(cudaMemPoolGetAttribute(pool, cudaMemPoolAttrUsedMemHigh, &high));
     return (u64)high;
+}
+
+// Milestone M40 (`CARD_SP1`, crates/tensor-host/src/card.rs): the card's memory just before SP1's server starts and,
+// with `give_back`, the card given back first: the encoders' tables and the scratch buffers freed (each made again if
+// asked for later) and the pool trimmed to nothing, its release threshold kept. Writes, in bytes: out[0] the pool's
+// reserved memory before, out[1] after, out[2] the table's own buffers freed, out[3] the card's free memory after,
+// out[4] its whole memory (cudaMemGetInfo: every process's use, as nvidia-smi gives it).
+extern "C" void cardd_card_memory(u32 give_back, u64* out) {
+    ONE_CALLER;
+    CK(cudaDeviceSynchronize());
+    int dev = 0;
+    CK(cudaGetDevice(&dev));
+    cudaMemPool_t pool;
+    CK(cudaDeviceGetDefaultMemPool(&pool, dev));
+    uint64_t before = 0, after = 0;
+    CK(cudaMemPoolGetAttribute(pool, cudaMemPoolAttrReservedMemCurrent, &before));
+    u64 own = 0;
+    if (give_back) {
+        own = release_encoders() + g_params.release() + g_partials.release() + g_tables.release();
+        CK(cudaDeviceSynchronize());
+        CK(cudaMemPoolTrimTo(pool, 0));
+    }
+    CK(cudaMemPoolGetAttribute(pool, cudaMemPoolAttrReservedMemCurrent, &after));
+    size_t free_bytes = 0, total_bytes = 0;
+    CK(cudaMemGetInfo(&free_bytes, &total_bytes));
+    out[0] = (u64)before;
+    out[1] = (u64)after;
+    out[2] = own;
+    out[3] = (u64)free_bytes;
+    out[4] = (u64)total_bytes;
 }

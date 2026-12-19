@@ -4573,3 +4573,49 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   `INTEGRATION.md` (the switches' rows), `crates/README.md`, `CLAUDE.md`. Llama 3.2 1B and Llama 3.1 8B are Meta's
   models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs
   `scripts/m30-setup.sh` is bound by them. No security claim.
+
+## 19 Dec 2026: milestone M40: the session's order, on the laptop
+
+- **What changed.** `tensor card-session` takes `CARD_SP1=beside|after` (`crates/tensor-host/src/card.rs`). `beside`,
+  the default, is milestone M35's order: SP1's client, which starts SP1's GPU server, and the key before the first
+  request, then each request's tensor proof and SP1 proof in turn. `after` makes every request's tensor proof first and
+  keeps each in the process's memory; then it gives the card back (`cardd_card_memory` in
+  `crates/tensor-card/cuda/card.cu`, under `ONE_CALLER`: the encoders' tables and the scratch buffers freed, then the
+  pool trimmed to nothing with `cudaMemPoolTrimTo`, after a synchronize, as NVIDIA's documentation counts an
+  allocation freed asynchronously and not yet observed by the host as outstanding: CUDA Runtime API 13.5,
+  https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__MEMORY__POOLS.html , read 19 Dec 2026) and drops `R`'s
+  values and tree; and only then starts SP1's client, sets up the key and makes the SP1 proofs in order, each
+  request's line `card_session_request` after its SP1 proof, as the adapter reads them. The line
+  `card_session_before_sp1` gives the card's memory just before SP1's client starts, in either order. An unknown order
+  or prover is refused before anything is read or written; before M40 an unknown prover was refused after the set-up,
+  with the session's folder made.
+- **The weights in a session.** Read or mapped once a session, already. Hashed for `R`'s saved tree, where there is
+  one, and again for each request's commitment: since M40 once, in the set-up (`hash_s` on `card_session_setup`).
+  Nothing is page-locked anywhere in the tree. `R`'s int8 copy on the card (M38) is made once an engine, so once a
+  request, from values held on the host; M40 does not change it.
+- **The replies on the card: not built.** The adapter writes the replies with `tensor model-request`, one CPU core a
+  reply, five at once, between its marks `generation.start` and `generation.end`: M35's five took 17.705 s (measured,
+  `research/runs/M35-h200.md`), and one reply of Llama 3.1 8B of 512 + 512 tokens took 552.115 s on one core of M31's
+  machine (measured, `research/runs/M31-llama3-8b.md`). The benchmark takes generation out of the proving part, and
+  ranks by the proving multiple (`STANDARD.md` at commit `b1522422`, sections 4.2 and 4.3). Making the replies on the
+  card needs Llama's integer forward pass on the card, a cache of keys and values and a greedy loop, held to
+  `crates/llama3`'s replies, and a change to the adapter: not small, so not in M40.
+- **The census by order** (derived, `scripts/m40-census.sh`, `model/m40_session.py`). The engine's peak is the same in
+  either order, and the same as M38's census; beside SP1's server the engine holds it at `beside` and nothing at
+  `after`. With the process's own memory and SP1's server from M38's census, Llama 3.1 8B's request of 512 + 512 tokens
+  holds 119.6 GB of the card at `after`, 0.815 of the limit of 146.8 GB and under the line a tenth below it, 132.1 GB
+  (both assumed, M38's census), whatever the process keeps once it has given the card back; at `beside`, 148.2 GB,
+  above both: M38's census's figures without and with SP1's server beside the engine. For GPT-2 124M, whose engine
+  holds less than SP1's server, `after` holds 35.4 to 37.7 GB, by what the process keeps.
+- **The tests.** `crates/tensor-host/tests/session.rs`: two requests of a synthetic model in a session at each order,
+  with M38's memory and SP1's CPU prover, gave the same tensor proofs and claims, `card-prove`'s, and SP1 proofs with
+  the same public values, each verified; the lines in each order's order; an unknown order or prover refused before
+  anything is read or written. `crates/tensor-host/tests/order.rs`: the census's line `form_order` in each order.
+  `tests/m20/test_m40.py`: the card's step, `scripts/m40-session.sh`, rehearsed with stand-ins whose lines are
+  rendered from `card.rs`'s format strings, stopped for each of six reasons; `scripts/m40-peaks.py` on made-up samples.
+- **Not known.** What the process keeps on the card once it has given the card back; SP1's server's memory when it
+  starts after the tensor proofs; both orders' proofs and times on a card. Two sessions of GPT-2 124M on one H200 are
+  projected at 0.180 GPU-hours (0.160 to 0.254), `model/m40_session.py`.
+- **The documents.** `research/runs/M40-session.md`, `model/m40_session.py` with `tests/stage4/test_m40_session.py`
+  (both in `scripts/test-all.sh`), `tests/m20/test_m40.py` (in `scripts/m20-local.sh`); `CHANGELOG.md`,
+  `crates/README.md`, `CLAUDE.md`, `research/evidence/sp1-findings.md` (H26). No security claim.

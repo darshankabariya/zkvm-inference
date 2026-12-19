@@ -5,6 +5,18 @@ all, milestone by milestone.
 
 ## Not released
 
+- **The session's order** (milestone M40, 19 Dec 2026; `research/runs/M40-session.md`). `tensor card-session` can
+  make all of a session's tensor proofs before it starts SP1's GPU server (`CARD_SP1=after`), and give the card back
+  between them: the pool of the engine's buffers trimmed to nothing and the table's own buffers freed. `beside`, the
+  default, keeps M35's order. On the laptop, with SP1's CPU prover on a synthetic model, both orders gave the same
+  tensor proofs and claims, byte for byte, and SP1 proofs with the same public values, each verified. A session now
+  hashes the weights file once, not once a request. In the census, Llama 3.1 8B's request of 512 + 512 tokens then
+  holds at most 119.6 GB of one card, under the line of 132.1 GB, where SP1's server beside the engine would bring it
+  to 148.2 GB (derived). No card has run the order yet: two sessions of GPT-2 124M on one H200 are projected at 0.180
+  GPU-hours. The guest program is as it was, and the session's tensor proofs are still `tensor card-prove`'s. New:
+  `scripts/m40-session.sh` and `scripts/m40-peaks.py` for a rented card, `scripts/m40-census.sh`,
+  `model/m40_session.py`.
+
 - **The witness of Llama 3's form on the card** (milestone M39, 19 Dec 2026; `research/runs/M39-laptop.md`,
   `docs/07-stage4-build-b.md`, section 21). The card's table makes the witness of Llama 3's form of the rotated template
   a block at a time, as it makes GPT-2's since M36, its products by int8 products (cuBLAS's on a card) of operands cut
@@ -19,6 +31,7 @@ all, milestone by milestone.
   0.93 GPU-hours projected (0.70 to 1.50; `model/m39_plan.py`); `scripts/m39-laptop.sh`, `model/m39_census.py`. Llama
   3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements;
   whoever runs `scripts/m30-setup.sh` is bound by them.
+
 - **M38 on one H200** (milestone M38, 18 Dec 2026 (UTC); `research/runs/M38-h200.md`, `docs/07-stage4-build-b.md`,
   section 20). The card ran the memory of M38 on GPT-2 124M: M35's five requests of 512 + 512 tokens took 58.676 s a
   reply with `CARD_MEMORY=all` and 61.753 s with `CARD_MEMORY=2`, where the same machine took 53.712 s with M36's

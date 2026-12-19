@@ -114,10 +114,20 @@ pub fn public_values(claim: &[u8], c: &[u8], description: &[u8]) -> Vec<u8> {
 /// `R`'s commitment for a request: the one `tensor model-root` saved beside the weights file, if there is one (it
 /// must be of this file and this description), else made in memory. Says which.
 pub(crate) fn r_for(weights: &str, bytes: &[u8], rd: &RData) -> Result<(Com, &'static str), String> {
+    r_of(weights, rd, || Sha256::digest(bytes).into())
+}
+
+/// [`r_for`] given the weights file's SHA-256 (milestone M40: a session hashes the file once, in its set-up).
+#[cfg(feature = "card-host")]
+pub(crate) fn r_for_hashed(weights: &str, sha: &[u8; 32], rd: &RData) -> Result<(Com, &'static str), String> {
+    r_of(weights, rd, || *sha)
+}
+
+/// [`r_for`]; `sha` gives the file's SHA-256 when the saved tree is read and checked against it.
+fn r_of(weights: &str, rd: &RData, sha: impl FnOnce() -> [u8; 32]) -> Result<(Com, &'static str), String> {
     let saved = saved_path(std::path::Path::new(weights));
     if saved.exists() {
-        let h: [u8; 32] = Sha256::digest(bytes).into();
-        Ok((load(&saved, &h, &rd.desc_hash)?, "saved"))
+        Ok((load(&saved, &sha(), &rd.desc_hash)?, "saved"))
     } else {
         Ok((commit_r::<Native>(rd), "made"))
     }
@@ -262,8 +272,14 @@ pub(crate) fn piece_of(s: &str) -> Result<u32, String> {
 /// A request file checked against the weights file: its commitment is the file's SHA-256, its semantics
 /// identifier this build's.
 pub(crate) fn checked_request(bytes: &[u8], path: &str) -> Result<Request, String> {
+    checked_request_hashed(bytes, &Sha256::digest(bytes).into(), path)
+}
+
+/// [`checked_request`] given the weights file's SHA-256 (milestone M40: a session hashes the file once, in its
+/// set-up, and not again for each request).
+pub(crate) fn checked_request_hashed(bytes: &[u8], sha: &[u8; 32], path: &str) -> Result<Request, String> {
     let q = request(&String::from_utf8(read(path)?).map_err(|e| e.to_string())?)?;
-    let h = hex(&Sha256::digest(bytes));
+    let h = hex(sha);
     if q.commitment != h {
         return Err(format!("the request's commitment {} is not the weights file's SHA-256 {h}", q.commitment));
     }
