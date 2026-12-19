@@ -1308,3 +1308,26 @@ table did not make); `tensor-card/tests/witness.rs` (every block made again the 
 `tensor-card/tests/batching.rs` (the batching from the claims' tables the CPU's on random columns, at four holds);
 `tensor-host/tests/session.rs` (a session of a synthetic model at `all` and at 2 blocks with SP1's CPU prover, its
 tensor proofs `card-prove`'s with the switch off; ignored by default). **No security claim.**
+
+## The session's order (milestone M40)
+
+Milestone M40 lets `tensor card-session` make every request's tensor proof before it starts SP1's GPU server, so that
+SP1's server never sits on the card beside the engine's memory: the step that lets Llama 3.1 8B's request of
+512 + 512 tokens fit one card in the census (`research/runs/M40-session.md`, `model/m40_session.py`). The tensor
+proofs and claims are the same bytes in either order, and so are SP1's public values. It changes `tensor-card` (the
+pool given back) and `tensor-host` (the session), and no verifier and no guest; no card has run it yet.
+
+| Where | What M40 added or changed |
+|---|---|
+| `tensor-host/src/card.rs` | `CARD_SP1=beside|after` for `tensor card-session` (`beside`, the default: SP1's client and key first, then each request's two proofs in turn, as before; `after`: every tensor proof first, kept in the process's memory, then the card given back and `R`'s values and tree dropped, then SP1's client, its key and the SP1 proofs in order, each request's line `card_session_request` after its SP1 proof); an unknown order or prover refused before anything is read or written; the weights file hashed once a session, for the requests and `R`'s saved tree (`hash_s`); the line `card_session_before_sp1` (the card's memory just before SP1's client starts: the pool before and after, the table's own buffers freed, the card's use, free and whole memory, every process's); `sp1=` on `card_session_setup` and `card_session`; `public_values_sha256` on `card_sp1_prove` |
+| `tensor-card/cuda/card.cu`, `src/lib.rs`, `cuda/stub/cuda_runtime.h` | `cardd_card_memory` and `card_memory(give_back)`, under `ONE_CALLER`: the encoders' tables and the scratch buffers freed (made again when next asked for) and the pool trimmed to nothing (`cudaMemPoolTrimTo`), its release threshold kept; zeros on the host's build; not a function of the table |
+| `tensor-host/src/model.rs` | `checked_request_hashed` and `r_for_hashed`: the request's commitment and `R`'s saved tree checked against a SHA-256 given; the other commands hash the file once each, as before |
+| `tensor-host/src/memory.rs` | `tensor model-memory-form` reads `CARD_SP1` and prints `form_order`: the engine's bytes in the tensor phase and beside SP1's server (its peak at `beside`, none at `after`) |
+
+Tests: `tensor-host/tests/session.rs` (two requests of a synthetic model in a session at each order with SP1's CPU
+prover: the same tensor proofs and claims, `card-prove`'s, and SP1 proofs with the same public values, each verified;
+the lines in the order's order; ignored by default; not ignored, an unknown order and an unknown prover refused before
+anything is read or written); `tensor-host/tests/order.rs` (the census's `form_order` in each order, the rest of the
+census unchanged, an unknown order refused); `tests/m20/test_m40.py` (the card's step, `scripts/m40-session.sh`,
+rehearsed with stand-ins on lines rendered from `card.rs`'s format strings, and `scripts/m40-peaks.py` on made-up
+samples). **No security claim.**
