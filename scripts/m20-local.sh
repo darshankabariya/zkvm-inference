@@ -31,13 +31,31 @@
 # check, step 4 of scripts/m20-gpu.sh on the card, does that before any time is taken. The rehearsal of step 4
 # shows that the script's steps follow one another, and nothing about a card.
 #
-#   scripts/m20-local.sh
+#   scripts/m20-local.sh               all four parts (scripts/test-all.sh runs it so)
+#   scripts/m20-local.sh --cargo       part 1 only
+#   scripts/m20-local.sh --no-cargo    parts 2 to 4
+# CI (.github/workflows/cpu-tests.yml) runs parts 2 to 4 with --no-cargo, and part 1's cargo test itself, in shards.
+# Any other argument is refused.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"
 
-echo "== 1. the host's passes against the CPU prover (crates/tensor-card, cargo test)"
-(cd crates/tensor-card && cargo test --release --locked 2>&1 | grep -E '^(test result|error|warning)')
+PARTS=all
+case "$#:${1:-}" in
+  0:) ;;
+  1:--cargo) PARTS=cargo ;;
+  1:--no-cargo) PARTS=rest ;;
+  *) echo "usage: scripts/m20-local.sh [--cargo | --no-cargo]" >&2; exit 2 ;;
+esac
+
+if [ "$PARTS" != rest ]; then
+  echo "== 1. the host's passes against the CPU prover (crates/tensor-card, cargo test)"
+  (cd crates/tensor-card && cargo test --release --locked 2>&1 | grep -E '^(test result|error|warning)')
+fi
+if [ "$PARTS" = cargo ]; then
+  echo "M20 LOCAL PART 1 PASSED"
+  exit 0
+fi
 
 echo "== 2. the card's code, clang's syntax check"
 command -v clang++ > /dev/null || { echo "no clang++ here: the syntax check needs it" >&2; exit 1; }
@@ -70,4 +88,4 @@ python3 -I tests/m20/test_m38.py 2>&1 | tail -1
 python3 -I tests/m20/test_m39.py 2>&1 | tail -1
 python3 -I tests/m20/test_m40.py 2>&1 | tail -1
 
-echo "M20 LOCAL PASSED"
+if [ "$PARTS" = rest ]; then echo "M20 LOCAL PARTS 2 TO 4 PASSED"; else echo "M20 LOCAL PASSED"; fi
