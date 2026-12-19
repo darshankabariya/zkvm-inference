@@ -23,7 +23,7 @@ use crate::engine::{boxes_of, Buf, Col};
 use crate::{CRun, CWBox, CWCol, CWit, CWriter, Table, WitFn};
 
 /// The columns that a part writes, each box of them a vector of words of 8 bytes, zero at first, in the table's memory.
-struct Sheet {
+pub(crate) struct Sheet {
     t: &'static Table,
     boxes: Buf,
     cols: Buf,
@@ -35,7 +35,7 @@ struct Sheet {
 
 impl Sheet {
     /// The sheet of the columns of `groups`, and the first column of each group in it.
-    fn new(t: &'static Table, circ: &Circuit<Kind>, groups: &[&[usize]]) -> (Sheet, Vec<u32>) {
+    pub(crate) fn new(t: &'static Table, circ: &Circuit<Kind>, groups: &[&[usize]]) -> (Sheet, Vec<u32>) {
         let (mut shapes, mut cols, mut own, mut firsts): (Vec<CWBox>, Vec<CWCol>, Vec<(usize, Buf, usize)>, Vec<u32>) = Default::default();
         let mut known: Vec<(Vec<CWBox>, u32)> = Vec::new();
         for group in groups {
@@ -76,7 +76,7 @@ impl Sheet {
     }
 
     /// An operation on the sheet's columns, every other field zero or null.
-    fn op(&mut self) -> CWit {
+    pub(crate) fn op(&mut self) -> CWit {
         // SAFETY: integers and raw pointers, for which zero bytes are zero and null.
         let mut a: CWit = unsafe { core::mem::zeroed() };
         a.w = CWriter {
@@ -90,7 +90,7 @@ impl Sheet {
 
     /// The segments, narrow where every value is a 32-bit integer, or at their classes by form `form` (milestone
     /// M38); an error if an operation found a value that the cells do not hold, or a value is outside its class.
-    fn end(self, what: &str, form: Option<&Classes>) -> Result<Vec<(usize, Col)>, String> {
+    pub(crate) fn end(self, what: &str, form: Option<&Classes>) -> Result<Vec<(usize, Col)>, String> {
         if self.bad.get(0, 1)[0] != 0 {
             return Err(format!("{what}: a value that its cells do not hold"));
         }
@@ -149,17 +149,17 @@ pub struct Blocks<'a> {
 }
 
 /// Runs an operation.
-fn run(f: WitFn, a: &CWit) {
+pub(crate) fn run(f: WitFn, a: &CWit) {
     // SAFETY: each caller gives the vectors that include/card/witness.cuh names for the operation, of the sizes the
     // operation's fields say, in the memory of the table that `f` is of.
     unsafe { f(a) }
 }
 
-fn i32s(b: &Buf) -> *const i32 {
+pub(crate) fn i32s(b: &Buf) -> *const i32 {
     b.w() as *const i32
 }
 
-fn i32m(b: &mut Buf) -> *mut i32 {
+pub(crate) fn i32m(b: &mut Buf) -> *mut i32 {
     b.wm() as *mut i32
 }
 
@@ -504,6 +504,52 @@ impl<'a> Blocks<'a> {
             (tm.at.top, Col::of_words8(top)),
         ];
         Ok((Part { cells, ys }, logits))
+    }
+}
+
+/// A block's weights in the table's memory, of GPT-2's template or of Llama 3's form (milestone M39), kept to make the
+/// block again under the setting N.
+pub enum Layer {
+    Gpt2(LayerBufs),
+    Llama(crate::lwitness::LLayer),
+}
+
+/// The maker of a template's parts (milestone M39): GPT-2's ([`Blocks`]) or Llama 3's form's
+/// ([`crate::lwitness::LBlocks`]). The engine makes a request's parts with either, one after another
+/// (`CardEngine`'s `make_with`), and a block again with the same maker's `block_with`.
+pub trait Maker {
+    /// How many parts there are: the embedding, the blocks, the head.
+    fn parts(&self) -> usize;
+    /// The embedding of `tokens`: its part and the residual stream after it.
+    fn embedding(&self, tokens: &[u32]) -> Result<(Part, Buf), String>;
+    /// Block `l`'s weights in the table's memory.
+    fn layer(&self, l: usize) -> Layer;
+    /// Block `l` with its weights `w`, on the residual stream `x` before it: its part, the same cell for cell each time
+    /// it is made, and the stream after it.
+    fn block_with(&self, l: usize, w: &Layer, x: &Buf) -> Result<(Part, Buf), String>;
+    /// The head on the stream `x` after the last block, at the positions before each token of `reply`: its part and
+    /// the logits.
+    fn head(&self, x: &Buf, reply: &[u32]) -> Result<(Part, Vec<i32>), String>;
+}
+
+impl Maker for Blocks<'_> {
+    fn parts(&self) -> usize {
+        Blocks::parts(self)
+    }
+    fn embedding(&self, tokens: &[u32]) -> Result<(Part, Buf), String> {
+        Blocks::embedding(self, tokens)
+    }
+    fn layer(&self, l: usize) -> Layer {
+        Layer::Gpt2(Blocks::layer(self, l))
+    }
+    fn block_with(&self, l: usize, w: &Layer, x: &Buf) -> Result<(Part, Buf), String> {
+        match w {
+            Layer::Gpt2(w) => Blocks::block_with(self, l, w, x),
+            Layer::Llama(_) => Err(format!("block {l}: the weights of another template")),
+        }
+    }
+    fn head(&self, x: &Buf, reply: &[u32]) -> Result<(Part, Vec<i32>), String> {
+        Blocks::head(self, x, reply)
     }
 }
 

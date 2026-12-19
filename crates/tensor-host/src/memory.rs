@@ -541,7 +541,8 @@ fn open_form(h: u32, cols: usize, from_copy: bool, trees: Option<u32>) -> u64 {
 /// witness and no weights. Each cell at its class by form (`tensor_model_prove::widths`), `R` as its int8 copy and its
 /// side table, the products' operands bound on the card, the counts kept there through the witness. `all` holds
 /// every block, as the engine's `Memory::All` does; N holds N blocks and makes each other block again where it is
-/// read (a later step's setting: projected). `CARD_WITNESS`, `CARD_TREES` and `CARD_TREES_PIECE` are read as
+/// read (GPT-2's template since M38's second part and Llama 3's form since milestone M39, with `CARD_WITNESS=card`;
+/// otherwise projected). `CARD_WITNESS`, `CARD_TREES` and `CARD_TREES_PIECE` are read as
 /// `tensor card-prove` reads them; `LOG_E` is the request's exceptions' log from its record, and without it the
 /// census takes the most a proof may name and says so. The buffers the table makes itself (a card's encoder and its
 /// scratch memory) are not the engine's and are not counted, as in [`memory_cmd`]. `CARD_SP1` (milestone M40) is read
@@ -618,15 +619,52 @@ pub fn form_cmd(tokens: &str, reply: &str, piece: &str, setting: &str) -> Result
             form(&m, &run, &wide, layer + bytes4(tn * d), Some(&homes))
         }
         Template::Rotary(s) => {
-            if card_witness {
-                return Err("CARD_WITNESS=card: the table makes GPT-2's template's witness only".into());
+            if card_witness && !s.llama() {
+                return Err("CARD_WITNESS=card: the table makes the witness of GPT-2's template and of Llama 3's form only".into());
             }
             if dims.log_t > s.max_log_t() {
                 return Err(format!("{tn} tokens: above the model's {}", 1usize << s.max_log_t()));
             }
-            // Projected: the card makes no rotated block again yet. A block that goes keeps the stream before it; its
-            // weights are read from R's int8 copy, which the card holds already, and not kept twice.
-            form(&tensor_model::rotary::model(s, dims), &run, &[], bytes4(tn * s.d), None)
+            let m = tensor_model::rotary::model(s, dims);
+            if !card_witness {
+                // Projected: without the table's witness the card makes no rotated block again. A block that goes keeps
+                // the stream before it; its weights are read from R's int8 copy, which the card holds already, and not
+                // kept twice.
+                return form(&m, &run, &[], bytes4(tn * s.d), None);
+            }
+            // Milestone M39: the card's witness of Llama 3's form (tensor-card's `lwitness.rs`) keeps three kinds of its
+            // products' outputs a word of 8 bytes an entry: each block's two of ATTN_M at the queries' and the keys'
+            // places, and the head's tops.
+            let mut wide: Vec<usize> = m.at.bprod.iter().flat_map(|b| [b[tensor_model::rotary::rp::MQ], b[tensor_model::rotary::rp::MK]]).collect();
+            wide.push(m.at.top);
+            // A block that goes keeps its weights on the card (tensor-card's `LLayer`, each buffer whole words of 8
+            // bytes, each matrix's rows and entries to multiples of 16) and the stream before it, a 32-bit word an entry.
+            let r16 = |x: usize| x.div_ceil(16) * 16;
+            let (d, f, dh, h, g) = (s.d, s.f, s.dh, s.heads, s.kv_heads);
+            let r1 = (h + 2 * g) * dh;
+            let layer = bytes4(d) + bytes1(r16(r1) * r16(d)) + bytes4(r1) + 3 * bytes4(h) + bytes4(g) + bytes1(r16(d) * r16(h * dh))
+                + bytes4(d) + bytes4(d) + bytes1(r16(2 * f) * r16(d)) + 2 * bytes4(f) + bytes1(r16(d) * r16(f)) + bytes4(d);
+            let (circ, n_layer) = (&m.circuit, s.n_layer);
+            let homes: Vec<usize> = (0..circ.domains.len())
+                .map(|dm| {
+                    if dm == m.at.exc {
+                        usize::MAX
+                    } else if dm == m.at.emb_row || dm == m.at.embed {
+                        0
+                    } else if let Some(l) = m.at.blocks.iter().position(|b| b.contains(&dm)) {
+                        1 + l
+                    } else {
+                        n_layer + 1
+                    }
+                })
+                .collect();
+            let owner = tensor_model_prove::rotary::owners(&m, n_layer + 2);
+            for (i, w) in circ.parts.windows(2).enumerate().take(n_layer + 2) {
+                if let Some(sg) = (w[0]..w[1]).find(|&sg| owner[sg] != Some(i)) {
+                    return Err(format!("segment {sg}: of part {i} in the layout, of {:?} in the witness", owner[sg]));
+                }
+            }
+            form(&m, &run, &wide, layer + bytes4(tn * d), Some(&homes))
         }
     }
 }

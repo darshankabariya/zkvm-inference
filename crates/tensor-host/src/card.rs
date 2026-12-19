@@ -23,15 +23,15 @@
 //! of 2^`CARD_TREES_PIECE` leaves (`tensor_card::trees::PIECE` if not given); `CARD_TREES=cpu`, the default, keeps
 //! them on the CPU as M26 made them. The proof is the same bytes either way. [`trees_cmd`] holds the permutation and
 //! a tree of the table's to the CPU's, and times both. `CARD_WITNESS=card` makes GPT-2's witness with the table's
-//! functions, a block at a time (`tensor_card::witness`); `cpu`, the default, keeps it on the CPU, where the other
-//! models' stays in either case. A witness the table's functions refuse is made again by the CPU, and the line
-//! `card_witness_by` says so.
+//! functions, a block at a time (`tensor_card::witness`), and since milestone M39 Llama 3's (`tensor_card::lwitness`,
+//! its products by int8 products); `cpu`, the default, keeps it on the CPU, where Gemma 3's stays in either case. A
+//! witness the table's functions refuse is made again by the CPU, and the line `card_witness_by` says so.
 //!
 //! Milestone M38: `CARD_MEMORY=all` holds every value at its class by form (`tensor_card::engine::Memory`), and
-//! `CARD_MEMORY=N` the same with N of GPT-2's blocks in the card's memory at once, each other block made again by the
-//! card where a pass reads it (GPT-2's template only, with `CARD_WITNESS=card`, N below the model's blocks); `off`,
-//! the default, keeps milestone M36's engine. The proof is the same bytes in every setting. The line `card_memory`
-//! gives the setting and each block's makings.
+//! `CARD_MEMORY=N` the same with N of the model's blocks in the card's memory at once, each other block made again by
+//! the card where a pass reads it (GPT-2's template and, since milestone M39, Llama 3's form, with `CARD_WITNESS=card`,
+//! N below the model's blocks); `off`, the default, keeps milestone M36's engine. The proof is the same bytes in
+//! every setting. The line `card_memory` gives the setting and each block's makings.
 //!
 //! Milestone M40: `CARD_SP1=after` has `card-session` make every request's tensor proof first and SP1's proofs after
 //! them, the card given back between (the pool of the passes' buffers trimmed, the table's own buffers freed), so that
@@ -157,7 +157,8 @@ fn trees_of() -> Result<Option<u32>, String> {
     }
 }
 
-/// Whether the table makes GPT-2's witness (milestone M36): `CARD_WITNESS=card`; `cpu` or nothing, the CPU.
+/// Whether the table makes the witness, GPT-2's (milestone M36) or Llama 3's form's (M39): `CARD_WITNESS=card`; `cpu`
+/// or nothing, the CPU.
 fn blocks_of() -> Result<bool, String> {
     match std::env::var("CARD_WITNESS").as_deref() {
         Err(_) | Ok("cpu") => Ok(false),
@@ -180,17 +181,20 @@ fn memory_of() -> Result<Memory, String> {
     }
 }
 
-/// The setting N makes GPT-2's blocks again with the card's maker: GPT-2's template, its witness made by the card
-/// (`CARD_WITNESS=card`), and fewer blocks than the model has (`all` holds them all).
+/// The setting N makes blocks again with the card's maker: GPT-2's template or, since milestone M39, Llama 3's form, its
+/// witness made by the card (`CARD_WITNESS=card`), and fewer blocks than the model has (`all` holds them all).
 fn memory_fits(memory: Memory, blocks: bool, int: &Int) -> Result<(), String> {
     let Memory::Blocks(n) = memory else { return Ok(()) };
-    let Int::Gpt2(m) = int else {
-        return Err(format!("CARD_MEMORY={n}: GPT-2's template only (the card makes no other model's blocks again); all holds every block"));
+    let layers = match int {
+        Int::Gpt2(m) => m.w.cfg.n_layer,
+        Int::Llama3(m) => m.w.cfg.n_layer,
+        Int::Gemma3(_) => {
+            return Err(format!("CARD_MEMORY={n}: GPT-2's template and Llama 3's form only (the card makes no block of Gemma 3's form again); all holds every block"))
+        }
     };
     if !blocks {
         return Err(format!("CARD_MEMORY={n} needs CARD_WITNESS=card: the card makes the blocks again"));
     }
-    let layers = m.w.cfg.n_layer;
     if n >= layers {
         return Err(format!("CARD_MEMORY={n}: below the model's {layers} blocks; all holds every block"));
     }

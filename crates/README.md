@@ -1309,6 +1309,36 @@ table did not make); `tensor-card/tests/witness.rs` (every block made again the 
 `tensor-host/tests/session.rs` (a session of a synthetic model at `all` and at 2 blocks with SP1's CPU prover, its
 tensor proofs `card-prove`'s with the switch off; ignored by default). **No security claim.**
 
+## The witness of Llama 3's form on the card (milestone M39)
+
+Milestone M39 lets the card's table make the witness of Llama 3's form of the rotated template, a block at a time, as
+M36's makes GPT-2's, with the same proof word for word (`docs/07-stage4-build-b.md`, section 21; the record
+`research/runs/M39-laptop.md`). With it the memory of M38 holds Llama's blocks as it holds GPT-2's: every block
+(`CARD_MEMORY=all`) or N of them, each other block made again by the card where a pass reads it (`CARD_MEMORY=N`).
+Gemma 3's form keeps the CPUs' witness. It changes `tensor/model-prove` (a hook), `tensor-card` and `tensor-host`, and
+no verifier and no guest. No card has run it yet.
+
+| Where | What M39 added or changed |
+|---|---|
+| `tensor-card/include/card/lwitness.cuh` | the passes of Llama 3's form, one for each operation of the library: RMSNorm's rows and elements (with its 128-bit products), the queries', keys' and values' cells, the rotation from the tables `ROT_COS` and `ROT_SIN`, the scores over shared keys and the mix, with the domains' padding, the gated MLP, the embedding and the head; the int8 products: an operand cut into pieces of 7 bits (`Cut`), each pair of pieces one product with 32-bit sums (`products`, the table's `gemm`), the pieces' sums added with their shifts in 64 bits (`combined`), a value its pieces do not hold refused |
+| `tensor-card/cuda/card.cu`, `ffi/host.cpp`, `include/card/api.h`, `src/lib.rs`, `src/profile.rs` | the table's ten functions of Llama 3's form (`wl_*`, each under the lock `ONE_CALLER` on the card) and the product's two builds: cuBLAS's int8 product to 32-bit sums on the card (`cublasGemmEx`, the columns in pieces of 65,536), a loop of 32-bit sums on the host; `card_wit_size`, which the host's table checks against Rust's `CWit` |
+| `tensor-card/src/lwitness.rs` | `LBlocks`: the embedding, a block and the head of Llama 3's form from the stream before them, each block's weights as int8 matrices padded to 16 (`LLayer`), the tables of the exponential, the activation and the rotation (`LTables`); `LBlocks::again`, a maker of blocks without the model, for the setting N; `int8_product`, for the tests |
+| `tensor-card/src/witness.rs` | `Maker`, the calls a maker of blocks has, for GPT-2's `Blocks` and Llama's `LBlocks`; `Layer`, a block's weights of either |
+| `tensor-card/src/engine.rs` | `Counter::rparts`: the witness of Llama 3's form made by the table where `CARD_WITNESS=card` asks, refused (and made on the CPUs) where a model's heads do not suit its passes; `Again` and the setting N for either maker (`Remake`) |
+| `tensor/model-prove/src/witness.rs`, `rotary.rs` | the hook `Counter::rparts`, asked before the CPUs make the witness of the rotated template; `owners`, which block owns each column, public |
+| `tensor-host/src/card.rs`, `src/memory.rs` | `CARD_MEMORY=N` for Llama 3's form with the card's witness; the census of Llama 3's form with the card's witness, each block's weights kept beside it, `CARD_WITNESS=card` refused for Gemma 3's form |
+
+Tests: `tensor-card/tests/witness.rs` (every part of the witness of the synthetic models of Llama 3's form and of
+Llama 3.2 1B's request of 16 + 16 tokens, value for value, by value and by form, every block made again; a wrong reply
+refused as the CPUs refuse it; Gemma 3's witness the CPUs'; with `--ignored`, Llama 3.2 1B's request of 512 + 512
+tokens); `tensor-card/tests/engine.rs` (the synthetic models of Llama 3's form in every way of the engine, the witness
+made by the table at `off`, `all` and 2 and 1 blocks, the CPU prover's proof word for word; the setting refused for a
+witness of Llama 3's form the table did not make; with `--ignored`, Llama 3.2 1B's request of 16 + 16 tokens in four
+ways, and the engine's own count of its buffers on it); `tensor-card/tests/gemm.rs` (the pieces' products against
+plain integer products on every product shape of Llama 3.2 1B and Llama 3.1 8B, the operands at their extremes; more
+columns than a card takes at once; a value its pieces do not hold refused). `model/m39_int8.py` derives that no sum
+reaches 2^31. **No security claim.**
+
 ## The session's order (milestone M40)
 
 Milestone M40 lets `tensor card-session` make every request's tensor proof before it starts SP1's GPU server, so that

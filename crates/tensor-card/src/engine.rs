@@ -34,6 +34,8 @@ use tensor_model_prove::product::{bind, box_values, prove_bound, prove_product, 
 use tensor_model_prove::prover::{collect, dense_of, indicator, side_rows, Counts, Tables};
 use intgpt2_model::Model as IntModel;
 use tensor_model::gpt2::Model;
+use tensor_model::rotary::Model as RModel;
+use tensor_model_prove::rotary::RW;
 use tensor_model_prove::store::{elements, zeros, Locator, Reader, Store};
 use tensor_model_prove::widths::{classes, misfit, Class, Classes};
 use tensor_model_prove::witness::{host_segments, owners, Counter, Made, RData, Statement};
@@ -49,7 +51,8 @@ use tensor_verify::verifier::Claim;
 
 use crate::profile;
 use crate::trees::{checked, host_tree, Folded, Read, PIECE};
-use crate::witness::{Blocks, LayerBufs};
+use crate::lwitness::{LBlocks, LTables};
+use crate::witness::{Blocks, Layer, Maker};
 use crate::{card_kind, CBind, CBox, CChunk, CCounts, CGather, CLIn, CPerm, CRun, CSeg, CZIn, Table, MAX_BOX_RUNS, MAX_MAP_RUNS};
 
 /// The most inputs of a domain, and leaves of an index, that `include/card/passes.cuh` holds.
@@ -575,12 +578,13 @@ pub enum Memory {
     /// Every value at its class by form (`tensor_model_prove::widths`), never by value, and every block of the
     /// request held at once.
     All,
-    /// As [`Memory::All`], with `N` of GPT-2's blocks in the table's memory at once (milestone M38's setting N): the
-    /// first N - 1 for the whole proof, and one slot that takes each other block in turn, made again by the table's
+    /// As [`Memory::All`], with `N` of the request's blocks in the table's memory at once (milestone M38's setting N):
+    /// the first N - 1 for the whole proof, and one slot that takes each other block in turn, made again by the table's
     /// maker from the residual stream before it where a pass reads it. The embedding, the head, the exceptions and the
     /// counts, and every segment one part reads of another (each block's last residual's two cells) stay. A block not
-    /// held is counted as it is first made. GPT-2's template only, with the witness made by the table
-    /// ([`CardEngine::witness_on_table`]); N of the blocks or more is [`Memory::All`].
+    /// held is counted as it is first made. GPT-2's template and, since milestone M39, Llama 3's form of the rotated
+    /// template, with the witness made by the table ([`CardEngine::witness_on_table`]); N of the blocks or more is
+    /// [`Memory::All`].
     Blocks(usize),
 }
 
@@ -597,13 +601,12 @@ struct Again {
     /// part's domain or product reads.
     kept: Vec<bool>,
     y_kept: Vec<bool>,
-    /// The statement made again from its sizes, LayerNorm's epsilon and the tables of exp and GELU, for the maker.
-    tm: Model,
-    eps: i64,
-    exp: Vec<i32>,
-    gelu: Vec<i32>,
+    /// The parts: the embedding, the blocks, the head.
+    parts: usize,
+    /// What the maker of blocks again reads besides a block's weights.
+    remake: Remake,
     /// Each block that is made again: its weights and the residual stream before it, in the table's memory.
-    layers: Vec<Option<LayerBufs>>,
+    layers: Vec<Option<Layer>>,
     streams: Vec<Option<Buf>>,
     /// The block in the slot now, by its part.
     slot: Option<usize>,
@@ -619,7 +622,7 @@ impl Again {
     }
 
     fn owner_parts(&self) -> usize {
-        self.tm.sizes.n_layer + 2
+        self.parts
     }
 
     /// Whether segment `s` is in the table's memory now.
@@ -634,6 +637,31 @@ impl Again {
         let k = self.y_owner[p];
         self.y_kept[p] || !self.goes(k) || self.slot == Some(k)
     }
+}
+
+/// What a maker of blocks again reads besides a block's weights (`Again`): GPT-2's statement made again from its sizes,
+/// LayerNorm's epsilon and the tables of exp and GELU; or Llama 3's form's statement and its tables in the table's
+/// memory (milestone M39).
+enum Remake {
+    Gpt2 { tm: Model, eps: i64, exp: Vec<i32>, gelu: Vec<i32> },
+    Llama { tm: RModel, tabs: LTables },
+}
+
+/// Each domain's part: none the exceptions', 0 the embedding's, 1 + l block l's (`block_of`), the head's the rest.
+fn dom_parts(doms: usize, exc: usize, emb: [usize; 2], block_of: impl Fn(usize) -> Option<usize>, parts: usize) -> Vec<Option<usize>> {
+    (0..doms)
+        .map(|d| {
+            if d == exc {
+                None
+            } else if emb.contains(&d) {
+                Some(0)
+            } else if let Some(l) = block_of(d) {
+                Some(1 + l)
+            } else {
+                Some(parts - 1)
+            }
+        })
+        .collect()
 }
 
 /// The makings of each block under the setting N and the passes that asked for them, of the last request: for the
@@ -674,7 +702,8 @@ pub struct CardEngine {
     /// ([`CardEngine::trees_on_table`]).
     perm: Option<CPerm>,
     piece: u32,
-    /// Whether the engine makes GPT-2's witness (milestone M36, [`CardEngine::witness_on_table`]); whether it made the
+    /// Whether the engine makes GPT-2's witness (milestone M36, [`CardEngine::witness_on_table`]; since milestone M39 also
+    /// that of Llama 3's form of the rotated template); whether it made the
     /// one it holds, whose cells the host's store then lacks; the products' outputs it made, from the witness to the
     /// batching; and why it gave a witness back to the CPU, if it did.
     blocks: bool,
@@ -862,38 +891,30 @@ impl CardEngine {
         self.made
     }
 
-    /// Every part of the witness ([`Counter::parts`]). Under the setting N ([`Memory::Blocks`]) each block that does
-    /// not stay is counted as soon as it is made, then goes when the next one comes; its weights and the residual
-    /// stream before it stay, to make it again.
+    /// Every part of the witness of the statement `tm`, made by `maker` ([`Counter::parts`], [`Counter::rparts`]), its
+    /// cells at the classes `form` by form if given; `owner` each segment's part. Under the setting N
+    /// ([`Memory::Blocks`], what `again` keeps) each block that does not stay is counted as soon as it is made, then
+    /// goes when the next one comes; its weights and the residual stream before it stay, to make it again.
     #[allow(clippy::too_many_arguments)]
-    fn make_parts(&mut self, im: &IntModel, tm: &Model, tokens: &[u32], reply: &[u32], rd: &RData, tables: &Tables) -> Result<Made, String> {
+    fn make_with<M: Statement>(&mut self, tm: &M, maker: &dyn Maker, form: Option<&Classes>, mut again: Option<Again>, owner: Vec<Option<usize>>,
+                               tokens: &[u32], reply: &[u32], rd: &RData, tables: &Tables) -> Result<Made, String> {
         let t = self.t;
-        let circ = &tm.circuit;
+        let circ = tm.circuit();
         let lens: Vec<usize> = circ.segs.iter().map(|g| 1usize << g.log).collect();
         let ylens: Vec<usize> = circ.products.iter().map(|p| 1usize << circ.domains[p.dom].n).collect();
         // Milestone M38: the engine that binds the products' operands itself leaves them on the table.
         let here = host_segments(circ, SMALL_SEG, self.memory == Memory::Off);
         let (mut cells, mut own) = (Store::absent(&lens), (0..lens.len()).map(|_| None).collect::<Vec<Option<Col>>>());
         let mut ys: Vec<Option<Col>> = (0..ylens.len()).map(|_| None).collect();
-        // Milestone M38: the parts' cells at their classes by form, each value checked as it is packed.
-        let form = (self.memory != Memory::Off).then(|| classes(tm));
-        let blocks = match form.as_ref() {
-            Some(c) => Blocks::new(t, tm, im).by_form(c),
-            None => Blocks::new(t, tm, im),
-        };
-        let parts = blocks.parts();
+        let parts = maker.parts();
         // The setting N: what stays and what goes is fixed before the first part; the cells' table is the engine's
         // from the start, each part's segments put in it as they come, so that a block is counted as it is made.
-        let mut again = match self.memory {
-            Memory::Blocks(n) if n < tm.sizes.n_layer => Some(Self::plan(tm, im, n)),
-            _ => None,
-        };
         if again.is_some() {
-            self.classes = form.clone();
+            self.classes = form.cloned();
             self.cells[Which::Request as usize] = Some(Cells::of_owned(t, lens.iter().map(|_| Self::gone(t)).collect(), lens.clone()));
             self.ys = ylens.iter().map(|_| Self::gone(t)).collect();
             self.made = true;
-            self.makings = Makings { blocks: vec![0; tm.sizes.n_layer], ..Makings::default() };
+            self.makings = Makings { blocks: vec![0; tm.n_layer()], ..Makings::default() };
         }
         let locs: Vec<Locator> = circ.ccols.iter().map(Locator::new).collect();
         let (wr, pubs) = (rd.reader(), Publics { input: tokens, reply });
@@ -912,13 +933,13 @@ impl CardEngine {
             }
             let part = match x.take() {
                 None => {
-                    let (part, next) = blocks.embedding(tokens)?;
+                    let (part, next) = maker.embedding(tokens)?;
                     x = Some(next);
                     part
                 }
                 Some(stream) if k + 1 < parts => {
-                    let w = blocks.layer(k - 1);
-                    let (part, next) = blocks.block_with(k - 1, &w, &stream)?;
+                    let w = maker.layer(k - 1);
+                    let (part, next) = maker.block_with(k - 1, &w, &stream)?;
                     if goes {
                         let a = again.as_mut().expect("the setting N");
                         a.layers[k - 1] = Some(w);
@@ -928,7 +949,7 @@ impl CardEngine {
                     part
                 }
                 Some(stream) => {
-                    let (part, l) = blocks.head(&stream, reply)?;
+                    let (part, l) = maker.head(&stream, reply)?;
                     logits = l;
                     part
                 }
@@ -943,7 +964,7 @@ impl CardEngine {
                     Self::put(self.cells[Which::Request as usize].as_mut().expect("the cells' table"), s, c);
                 }
                 for (p, c) in part.ys {
-                    if let Some(cl) = form.as_ref() {
+                    if let Some(cl) = form {
                         assert_eq!(c.code(), cl.ys[p].code(), "{}: made at its class", cl.y_name(p));
                     }
                     assert_eq!(a.y_owner[p], k, "a product's output made by its part");
@@ -964,7 +985,7 @@ impl CardEngine {
                     assert!(own[s].replace(c).is_none(), "a segment written by two parts");
                 }
                 for (p, c) in part.ys {
-                    if let Some(cl) = form.as_ref() {
+                    if let Some(cl) = form {
                         assert_eq!(c.code(), cl.ys[p].code(), "{}: made at its class", cl.y_name(p));
                     }
                     assert!(ys[p].replace(c).is_none(), "a product's output made by two parts");
@@ -986,13 +1007,11 @@ impl CardEngine {
         }
         self.host.push(("witness: cells to the host", copied));
         // The segments of no part are the exceptions' and the counts': zero until `finish` writes them.
-        let owner = owners(tm, parts);
-        drop(blocks);
         if let Some(mut a) = again {
             let table = self.cells[Which::Request as usize].as_mut().expect("the cells' table");
             for s in (0..lens.len()).filter(|&s| owner[s].is_none()) {
                 cells.put(s, zeros(lens[s]));
-                let cl = form.as_ref().expect("the classes by form");
+                let cl = form.expect("the classes by form");
                 Self::put(table, s, Self::hold_as(t, cells.seg(s), cl.segs[s]).expect("zeros are of every class"));
             }
             table.refresh(t);
@@ -1007,39 +1026,24 @@ impl CardEngine {
                 assert_eq!(c.is_some(), owner[s].is_some(), "segment {s}: written by its part, and by no other");
                 c.unwrap_or_else(|| {
                     cells.put(s, zeros(lens[s]));
-                    match form.as_ref() {
+                    match form {
                         None => Self::hold(t, cells.seg(s)),
                         Some(cl) => Self::hold_as(t, cells.seg(s), cl.segs[s]).expect("zeros are of every class"),
                     }
                 })
             })
             .collect();
-        self.classes = form;
+        self.classes = form.cloned();
         self.cells[Which::Request as usize] = Some(Cells::of_owned(t, own, lens));
         self.ys = ys.into_iter().map(|y| y.expect("every product's output is made")).collect();
         self.made = true;
         Ok(Made { cells, ys: Store::absent(&ylens), logits, times })
     }
 
-    /// What the setting N with `n` blocks held keeps of the statement `tm` ([`Again`]): each segment's, output's and
-    /// domain's part, and the segments and outputs read across parts, which stay.
-    fn plan(tm: &Model, im: &IntModel, n: usize) -> Again {
-        let circ = &tm.circuit;
-        let parts = tm.sizes.n_layer + 2;
-        let owner = owners(tm, parts);
-        let dom_part: Vec<Option<usize>> = (0..circ.domains.len())
-            .map(|d| {
-                if d == tm.at.exc {
-                    None
-                } else if d == tm.at.emb_row || d == tm.at.embed {
-                    Some(0)
-                } else if let Some(l) = tm.at.blocks.iter().position(|b| b.contains(&d)) {
-                    Some(1 + l)
-                } else {
-                    Some(parts - 1)
-                }
-            })
-            .collect();
+    /// What the setting N with `n` blocks held keeps of the circuit `circ` ([`Again`]), whose segments' parts are `owner`
+    /// and domains' `dom_part`, of `parts` parts: each product's output's part, and the segments and outputs read
+    /// across parts, which stay; `remake` for the maker of blocks again.
+    fn plan(circ: &Circuit<Kind>, owner: Vec<Option<usize>>, dom_part: Vec<Option<usize>>, n: usize, parts: usize, remake: Remake) -> Again {
         let y_owner: Vec<usize> = circ.products.iter().map(|p| dom_part[p.dom].expect("a product's output is of a part")).collect();
         let (mut kept, mut y_kept) = (vec![false; circ.segs.len()], vec![false; circ.products.len()]);
         let read = |c: usize, home: usize, kept: &mut Vec<bool>| {
@@ -1070,7 +1074,7 @@ impl CardEngine {
                 }
             }
         }
-        let l = tm.sizes.n_layer;
+        let l = parts - 2;
         Again {
             n,
             owner,
@@ -1078,10 +1082,8 @@ impl CardEngine {
             dom_part,
             kept,
             y_kept,
-            tm: tensor_model::gpt2::model(tm.sizes, tm.dims),
-            eps: im.w.cfg.ln_eps,
-            exp: im.w.exp.clone(),
-            gelu: im.w.gelu.clone(),
+            parts,
+            remake,
             layers: (0..l).map(|_| None).collect(),
             streams: (0..l).map(|_| None).collect(),
             slot: None,
@@ -1126,15 +1128,28 @@ impl CardEngine {
         Self::leave(t, a, cells, &mut self.ys);
         let a = self.again.as_ref().expect("the setting N");
         let l = k - 1;
-        let blocks = Blocks::again(t, &a.tm, a.eps, &a.exp, &a.gelu);
-        let blocks = match self.classes.as_ref() {
-            Some(c) => blocks.by_form(c),
-            None => blocks,
-        };
         let w = a.layers[l].as_ref().expect("the weights of a block that goes");
         let x = a.streams[l].as_ref().expect("the stream before a block that goes");
-        let (part, _next) = blocks.block_with(l, w, x).unwrap_or_else(|why| panic!("block {l} made again: {why}"));
-        drop(blocks);
+        let form = self.classes.as_ref();
+        let made = match &a.remake {
+            Remake::Gpt2 { tm, eps, exp, gelu } => {
+                let blocks = Blocks::again(t, tm, *eps, exp, gelu);
+                let blocks = match form {
+                    Some(c) => blocks.by_form(c),
+                    None => blocks,
+                };
+                Maker::block_with(&blocks, l, w, x)
+            }
+            Remake::Llama { tm, tabs } => {
+                let blocks = LBlocks::again(t, tm, tabs);
+                let blocks = match form {
+                    Some(c) => blocks.by_form(c),
+                    None => blocks,
+                };
+                Maker::block_with(&blocks, l, w, x)
+            }
+        };
+        let (part, _next) = made.unwrap_or_else(|why| panic!("block {l} made again: {why}"));
         let a = self.again.as_mut().expect("the setting N");
         let cells = self.cells[Which::Request as usize].as_mut().expect("the cells' table");
         for (s, c) in part.cells {
@@ -2600,7 +2615,7 @@ impl Counter for CardEngine {
         if matches!(self.memory, Memory::Blocks(_)) && self.lay == Lay::Card {
             assert!(
                 self.made || self.refused.is_some(),
-                "the setting N (CARD_MEMORY=N) makes blocks again with the table's maker: GPT-2's template only, with its witness made by the table (CARD_WITNESS=card)"
+                "the setting N (CARD_MEMORY=N) makes blocks again with the table's maker: GPT-2's template and Llama 3's form only, with the witness made by the table (CARD_WITNESS=card)"
             );
         }
     }
@@ -2610,7 +2625,56 @@ impl Counter for CardEngine {
             return None;
         }
         profile::scope(S_WITNESS);
-        Some(self.make_parts(im, tm, tokens, reply, rd, tables))
+        // Milestone M38: the parts' cells at their classes by form, each value checked as it is packed.
+        let form = (self.memory != Memory::Off).then(|| classes(tm));
+        let blocks = Blocks::new(self.t, tm, im);
+        let blocks = match form.as_ref() {
+            Some(c) => blocks.by_form(c),
+            None => blocks,
+        };
+        let parts = Maker::parts(&blocks);
+        let owner = owners(tm, parts);
+        let again = match self.memory {
+            Memory::Blocks(n) if n < tm.sizes.n_layer => {
+                let block_of = |d: usize| tm.at.blocks.iter().position(|b| b.contains(&d));
+                let dom_part = dom_parts(tm.circuit.domains.len(), tm.at.exc, [tm.at.emb_row, tm.at.embed], block_of, parts);
+                let remake = Remake::Gpt2 { tm: tensor_model::gpt2::model(tm.sizes, tm.dims), eps: im.w.cfg.ln_eps, exp: im.w.exp.clone(), gelu: im.w.gelu.clone() };
+                Some(Self::plan(&tm.circuit, owner.clone(), dom_part, n, parts, remake))
+            }
+            _ => None,
+        };
+        Some(self.make_with(tm, &blocks, form.as_ref(), again, owner, tokens, reply, rd, tables))
+    }
+
+    /// Milestone M39: Llama 3's form of the rotated template, as [`Counter::parts`] GPT-2's; none of Gemma 3's form,
+    /// whose witness stays the CPU's.
+    fn rparts(&mut self, rw: &RW, tm: &RModel, tokens: &[u32], reply: &[u32], rd: &RData, tables: &Tables) -> Option<Result<Made, String>> {
+        if !self.blocks || !tm.sizes.llama() {
+            return None;
+        }
+        profile::scope(S_WITNESS);
+        if let Err(why) = LBlocks::held(tm) {
+            return Some(Err(why));
+        }
+        let t = self.t;
+        let form = (self.memory != Memory::Off).then(|| classes(tm));
+        let blocks = LBlocks::new(t, tm, rw);
+        let blocks = match form.as_ref() {
+            Some(c) => blocks.by_form(c),
+            None => blocks,
+        };
+        let parts = Maker::parts(&blocks);
+        let owner = tensor_model_prove::rotary::owners(tm, parts);
+        let again = match self.memory {
+            Memory::Blocks(n) if n < tm.sizes.n_layer => {
+                let block_of = |d: usize| tm.at.blocks.iter().position(|b| b.contains(&d));
+                let dom_part = dom_parts(tm.circuit.domains.len(), tm.at.exc, [tm.at.emb_row, tm.at.embed], block_of, parts);
+                let remake = Remake::Llama { tm: tensor_model::rotary::model(tm.sizes, tm.dims), tabs: LTables::new(t, tm, rw) };
+                Some(Self::plan(&tm.circuit, owner.clone(), dom_part, n, parts, remake))
+            }
+            _ => None,
+        };
+        Some(self.make_with(tm, &blocks, form.as_ref(), again, owner, tokens, reply, rd, tables))
     }
 
     fn refused(&mut self, why: String) {

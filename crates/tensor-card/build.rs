@@ -1,8 +1,8 @@
 // Builds ffi/host.cpp, the host's build of include/card/ (and the field of crates/tensor-gpu/include/zk/), for the
 // tests and for a prover without a card; with the feature `cuda`, cuda/card.cu too, by NVIDIA's compiler (`nvcc`
 // on the PATH, or $NVCC), for the card's architecture in $CARD_ARCH (`sm_89` for an L40S, `sm_90` for an H200),
-// linked with the CUDA runtime of $CUDA_HOME (default /usr/local/cuda). The card's build runs on a rented machine
-// only.
+// linked with the CUDA runtime of $CUDA_HOME (default /usr/local/cuda) and, since milestone M39, its cuBLAS (the int8
+// products of the witness of Llama 3's form). The card's build runs on a rented machine only.
 fn main() {
     println!("cargo:rerun-if-changed=ffi/host.cpp");
     println!("cargo:rerun-if-changed=cuda/card.cu");
@@ -34,6 +34,7 @@ fn main() {
             .compile("cardcard");
         println!("cargo:rustc-link-search=native={home}/lib64");
         println!("cargo:rustc-link-lib=cudart");
+        println!("cargo:rustc-link-lib=cublas");
         println!("cargo:rustc-link-lib=stdc++");
     }
 }

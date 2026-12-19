@@ -17,6 +17,21 @@ all, milestone by milestone.
   `scripts/m40-session.sh` and `scripts/m40-peaks.py` for a rented card, `scripts/m40-census.sh`,
   `model/m40_session.py`.
 
+- **The witness of Llama 3's form on the card** (milestone M39, 19 Dec 2026; `research/runs/M39-laptop.md`,
+  `docs/07-stage4-build-b.md`, section 21). The card's table makes the witness of Llama 3's form of the rotated template
+  a block at a time, as it makes GPT-2's since M36, its products by int8 products (cuBLAS's on a card) of operands cut
+  into pieces of 7 bits, with 32-bit sums that reach at most 0.9999 of 2^31 at any size the statement takes (derived,
+  `model/m39_int8.py`); with it `CARD_MEMORY=all` and `CARD_MEMORY=N` hold Llama's blocks too. On the laptop's host
+  build of the card's passes the witness is the CPUs', cell for cell, on the synthetic models of Llama 3's form and on
+  Llama 3.2 1B's request of 16 + 16 tokens, and every proof the CPU prover's, word for word, with every block held and
+  with 2; no card has run it. Gemma 3's form keeps the CPUs' witness. Its census (`model/m39_census.py`, derived) is
+  within 2 % of the engine's own count on that request, and puts Llama 3.1 8B with SP1's server beside under a line a
+  tenth below an H200's 140,000 MiB (assumed) with 18 of its 32 blocks held, a card's peak projected. The guest program,
+  `R` and every proof's bytes are as they were. New: `scripts/m39-gpu.sh` and `scripts/m39-bundle.sh` for a rented card,
+  0.93 GPU-hours projected (0.70 to 1.50; `model/m39_plan.py`); `scripts/m39-laptop.sh`, `model/m39_census.py`. Llama
+  3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements;
+  whoever runs `scripts/m30-setup.sh` is bound by them.
+
 - **M38 on one H200** (milestone M38, 18 Dec 2026 (UTC); `research/runs/M38-h200.md`, `docs/07-stage4-build-b.md`,
   section 20). The card ran the memory of M38 on GPT-2 124M: M35's five requests of 512 + 512 tokens took 58.676 s a
   reply with `CARD_MEMORY=all` and 61.753 s with `CARD_MEMORY=2`, where the same machine took 53.712 s with M36's
