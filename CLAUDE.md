@@ -304,6 +304,16 @@ machine.
 - `scripts/test-all.sh` runs every test, in 13 steps; `--quick` skips what needs the downloaded models or a proof,
   the exit tests of M1, M15, M17 and M19 (steps 10 to 13). Its first step runs every script under `model/` and the
   three `--check`s.
+- CI (`.github/workflows/cpu-tests.yml`, the job `cpu`) runs the steps that need neither SP1's toolchain nor a
+  downloaded model. Since 19 Dec 2026 it skips its two longest pieces, `crates/tensor`'s `cargo test` and
+  `scripts/m20-local.sh --cargo` (`crates/tensor-card`'s), when the same inputs have passed them before: their key is
+  the SHA-256 of the compilers' versions and of every tracked file but `*.md`, `*.py` and the files of `scripts/` other
+  than `env.sh` and `m20-local.sh`, and a marker is kept in the Actions cache under it once both pass. Every other step
+  always runs, and the job's summary says which way the two went. So the tests of those two crates, and of every crate
+  they reach by path, read no document, Python file or script and start no program; a step of the workflow fails when
+  one of their `.rs` files names one. A test that needs such a file takes it into the key first. `scripts/m20-local.sh`
+  with no argument runs its four parts, as `scripts/test-all.sh` does; `--cargo` runs part 1, `--no-cargo` parts 2 to
+  4. Running the workflow by hand (`workflow_dispatch`) runs every step.
 - The exit tests of the milestones on `main` are under `scripts/` (`m1-exit-test.sh`, `m15-exit-test.sh`,
   `m17-exit-test.sh`, `m19-exit-test.sh`; `BUILDING.md` lists them and the runs of later milestones); run them on a
   clean tree, after `scripts/m1-setup.sh`. Since M19 the whole request's exit test is `m19-exit-test.sh`, which needs
