@@ -968,15 +968,27 @@ fn form<M: Statement>(tm: &M, run: &Form, wide_ys: &[usize], keep_a_block: u64, 
         run.desc_sha,
     );
     println!("RESULT form_peak {pre} setting={setting} bytes={peak} MB={:.0} phase={peak_phase}", mb(peak));
+    // Milestone M43: a session's engines hand R's copy and side table (and their tables of places) from one request to
+    // the next, so that from its second request on they are held from the start of the witness, and between two
+    // requests they are all the engine holds. The session's peak is the larger of the request's and that witness's.
+    let between = r_copy + r_side + 2 * bytes(2 * circ.wsegs.len());
+    let first_kept = first + between;
+    let session_peak = peak.max(first_kept);
+    println!(
+        "RESULT form_session {pre} setting={setting} between_requests_bytes={between} witness_with_r_kept_bytes={first_kept} session_peak_bytes={session_peak} session_peak_MB={:.0} peak_moves={}",
+        mb(session_peak),
+        if session_peak > peak { "yes" } else { "no" }
+    );
     // Milestone M40: what the engine's buffers hold while SP1's server runs. Beside, the pool keeps the engine's peak
     // (its release threshold keeps everything, crates/tensor-card/cuda/card.cu); after, the session gives it back
-    // before SP1's server starts.
+    // before SP1's server starts. Milestone M43: overlap as beside, SP1's server working while the next request's
+    // tensor proof is made; the session's peak, R's copy kept.
     let beside_sp1 = match run.sp1 {
-        Sp1::Beside => peak,
+        Sp1::Beside | Sp1::Overlap => session_peak,
         Sp1::After => 0,
     };
     println!(
-        "RESULT form_order {pre} setting={setting} sp1={} engine_tensor_phase_bytes={peak} engine_beside_sp1_bytes={beside_sp1} engine_beside_sp1_MB={:.0}",
+        "RESULT form_order {pre} setting={setting} sp1={} engine_tensor_phase_bytes={session_peak} engine_beside_sp1_bytes={beside_sp1} engine_beside_sp1_MB={:.0}",
         run.sp1.word(),
         mb(beside_sp1)
     );
@@ -984,11 +996,13 @@ fn form<M: Statement>(tm: &M, run: &Form, wide_ys: &[usize], keep_a_block: u64, 
 }
 
 /// When a session's SP1 server runs (milestone M40, `CARD_SP1`): beside the tensor prover, its client and key made
-/// before the first request, as milestone M35 ran it; or after the session's tensor proofs, the card given back first.
+/// before the first request, as milestone M35 ran it; or after the session's tensor proofs, the card given back first;
+/// or (milestone M43) beside it with request k's SP1 proof made while the card makes request k + 1's tensor proof.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sp1 {
     Beside,
     After,
+    Overlap,
 }
 
 impl Sp1 {
@@ -997,17 +1011,20 @@ impl Sp1 {
         match self {
             Sp1::Beside => "beside",
             Sp1::After => "after",
+            Sp1::Overlap => "overlap",
         }
     }
 }
 
 /// The order of a session (milestone M40), as `tensor card-session` and `tensor model-memory-form` read it:
-/// `CARD_SP1=after`, SP1's server after the session's tensor proofs; `beside` or nothing, beside the tensor prover.
+/// `CARD_SP1=after`, SP1's server after the session's tensor proofs; `overlap` (milestone M43), SP1's proof of a
+/// request beside the next request's tensor proof; `beside` or nothing, beside the tensor prover.
 pub fn sp1_of() -> Result<Sp1, String> {
     match std::env::var("CARD_SP1").as_deref() {
         Err(_) | Ok("beside") => Ok(Sp1::Beside),
         Ok("after") => Ok(Sp1::After),
-        Ok(v) => Err(format!("CARD_SP1={v}: beside or after")),
+        Ok("overlap") => Ok(Sp1::Overlap),
+        Ok(v) => Err(format!("CARD_SP1={v}: beside, after or overlap")),
     }
 }
 

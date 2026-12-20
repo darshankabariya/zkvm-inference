@@ -22,6 +22,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
+use rayon::prelude::*;
+
 use tensor_full::small;
 use tensor_full::terms::{eval, MAX_COMPS};
 use tensor_model::circuit::{At, Circuit, Col as Column, Leaf, Opd, Product, Publics, Reads, Ref, Src, TABLES};
@@ -43,7 +45,7 @@ use tensor_model_prove::zero::{Data, Input};
 use tensor_prove::merkle::{pair_tree, pair_tree_many, Many, Tree};
 use tensor_prove::poly::mle;
 use tensor_prove::prover::Ctx;
-use tensor_verify::field::{root_of_unity, Gl, Gl2};
+use tensor_verify::field::{root_of_unity, Gl, Gl2, G};
 use tensor_verify::sponge::{Digest, Perm16};
 use tensor_verify::sumcheck::interpolate;
 use tensor_verify::tables::{eq, eq_bits};
@@ -203,6 +205,70 @@ impl Word4 for i32 {}
 fn words(v: &[Gl]) -> &[u64] {
     // SAFETY: `Gl` is `repr(transparent)` over `u64`.
     unsafe { core::slice::from_raw_parts(v.as_ptr() as *const u64, v.len()) }
+}
+
+/// `x` as the table's `pack` writes it at the class `int8` (`include/card/passes.cuh`, `class_fits` and `class_put`):
+/// an integer from -128 to 127, as its byte; none for any other value (milestone M43).
+#[inline(always)]
+pub fn i8_of(x: u64) -> Option<u8> {
+    if x < 1 << 7 {
+        Some(x as u8)
+    } else if x >= G - (1 << 7) {
+        Some(-((G - x) as i64) as i8 as u8)
+    } else {
+        None
+    }
+}
+
+/// Entries `from..from + out.len()` of `R`'s segment `s` packed at the class `int8` into `out` on the host (milestone
+/// M43), as the table's `pack` packs them: a value of the class as its byte ([`i8_of`]), any other as zero, counted.
+/// Pieces of 2^15 entries on every thread, each made from the weights file on its thread where `R`'s values are read
+/// from it ([`Reader::seg_part`]), never a vector of the whole segment. Returns the values outside the class and the
+/// first of them (its entry in the segment, its value).
+pub fn pack_i8(wr: &Reader, s: usize, from: usize, out: &mut [u8]) -> (u64, Option<(usize, u64)>) {
+    const PART: usize = 1 << 15;
+    let pack = |v: &[Gl], o: &mut [u8], at: usize| -> (u64, Option<(usize, u64)>) {
+        let (mut bad, mut first) = (0u64, None);
+        for (j, (x, b)) in v.iter().zip(o.iter_mut()).enumerate() {
+            match i8_of(x.0) {
+                Some(y) => *b = y,
+                None => {
+                    *b = 0;
+                    bad += 1;
+                    if first.is_none() {
+                        first = Some((at + j, x.0));
+                    }
+                }
+            }
+        }
+        (bad, first)
+    };
+    let file = wr.from_file();
+    out.par_chunks_mut(PART)
+        .enumerate()
+        .map_init(
+            || if file { vec![Gl::ZERO; PART] } else { Vec::new() },
+            |buf, (k, o)| {
+                let at = from + k * PART;
+                if file {
+                    let v = &mut buf[..o.len()];
+                    wr.seg_part(s, at, v);
+                    pack(v, o, at)
+                } else {
+                    pack(&wr.seg(s)[at..at + o.len()], o, at)
+                }
+            },
+        )
+        .reduce(
+            || (0, None),
+            |a, b| {
+                let first = match (a.1, b.1) {
+                    (Some(x), Some(y)) => Some(if x.0 <= y.0 { x } else { y }),
+                    (x, y) => x.or(y),
+                };
+                (a.0 + b.0, first)
+            },
+        )
 }
 
 /// Elements of the extension as two words each.
@@ -604,6 +670,47 @@ struct RCopy {
     copy_bytes: u64,
     copy_entries: u64,
     side_entries: u64,
+    /// What the copy was made for (milestone M43): R's layout's segments and each segment's class.
+    segs: Vec<(usize, u32, usize)>,
+    classes: Vec<Class>,
+    /// The seconds of its making (milestone M43): the `int8` values made from the weights and packed on the host,
+    /// their bytes sent to the table's memory, and the side table, for the record.
+    laps: [f64; 3],
+}
+
+/// `R`'s copy and side table, made once and handed from a request's engine to the next of a session (milestone M43,
+/// [`CardEngine::keep_r`], [`CardEngine::give_r`], [`CardEngine::take_r`]). They are of the session's one weights
+/// file; the engine given them checks that they were made for its statement's layout of `R` and classes, and makes
+/// its own where not.
+pub struct RHeld {
+    r: RCopy,
+    cells: Cells,
+}
+
+impl RHeld {
+    /// Whether it was made for this circuit's layout of `R` and these classes of its segments.
+    fn fits(&self, circ: &Circuit<Kind>, c: &Classes) -> bool {
+        let lay = circ.weights_layout();
+        (self.r.h, self.r.cols) == (lay.h, lay.cols) && self.r.segs == lay.segs && self.r.classes == c.r
+    }
+
+    /// The bytes it holds in the table's memory: the copy's columns, the side table's pieces and their tables of
+    /// places.
+    pub fn bytes(&self) -> u64 {
+        let c = &self.cells;
+        c.keep.iter().map(|k| 8 * k.buf.words.max(1) as u64).sum::<u64>() + 8 * (c.chunks.words.max(1) + c.segs.words.max(1)) as u64
+    }
+
+    /// The copy's bytes, its `int8` entries and its side table's entries ([`CardEngine::r_held`]).
+    pub fn sizes(&self) -> (u64, u64, u64) {
+        (self.r.copy_bytes, self.r.copy_entries, self.r.side_entries)
+    }
+
+    /// The seconds of its making: the `int8` values made and packed on the host, sent to the table's memory, and the
+    /// side table.
+    pub fn laps(&self) -> [f64; 3] {
+        self.r.laps
+    }
 }
 
 /// The buffers of the witness's count in the table's memory (`CCounts`).
@@ -821,6 +928,12 @@ pub struct CardEngine {
     misfit: Option<String>,
     /// `R`'s layout in its copy, once made (milestone M38, [`CardEngine::r_copy`]).
     r: Option<RCopy>,
+    /// Milestone M43: a copy of `R` made by an engine before, for this one's first use of `R`; whether this engine
+    /// keeps its copy at the end of R's opening, and the copy kept; the copies this engine made.
+    given: Option<RHeld>,
+    keep_r: bool,
+    kept: Option<RHeld>,
+    r_made: usize,
     /// What the setting N keeps to make a block again ([`Memory::Blocks`]), and the makings of the last request.
     again: Option<Again>,
     makings: Makings,
@@ -935,6 +1048,10 @@ impl CardEngine {
             classes: None,
             misfit: None,
             r: None,
+            given: None,
+            keep_r: false,
+            kept: None,
+            r_made: 0,
             again: None,
             makings: Makings::default(),
             counting: false,
@@ -956,6 +1073,40 @@ impl CardEngine {
     /// The makings of each block under the setting N, of the last request ([`Memory::Blocks`]).
     pub fn makings(&self) -> &Makings {
         &self.makings
+    }
+
+    /// Keeps `R`'s copy and side table at the end of R's opening (milestone M43), for [`CardEngine::take_r`], where
+    /// the engine holds values by form ([`Memory::All`], [`Memory::Blocks`]). Under [`Memory::Off`] nothing changes.
+    pub fn keep_r(mut self) -> Self {
+        self.keep_r = true;
+        self
+    }
+
+    /// `R`'s copy and side table kept by an engine before on the same weights file (milestone M43): used at this
+    /// engine's first use of `R` if they were made for its statement's layout of `R` and classes; else dropped there,
+    /// and the engine makes its own. The proof is the same word for word either way.
+    pub fn give_r(mut self, r: Option<RHeld>) -> Self {
+        self.given = r;
+        self
+    }
+
+    /// `R`'s copy kept at the end of R's opening ([`CardEngine::keep_r`]), or the one given and not used.
+    pub fn take_r(&mut self) -> Option<RHeld> {
+        self.kept.take().or_else(|| self.given.take())
+    }
+
+    /// The copies of `R` this engine made (milestone M43): 1 where it made its own, 0 where it was given one that fits
+    /// or read no `R` under the memory by form.
+    pub fn r_made(&self) -> usize {
+        self.r_made
+    }
+
+    /// The seconds of the making of `R`'s copy, if this engine made one ([`RHeld::laps`]).
+    pub fn r_laps(&self) -> Option<[f64; 3]> {
+        if self.r_made == 0 {
+            return None;
+        }
+        self.r.as_ref().or(self.kept.as_ref().map(|k| &k.r)).map(|r| r.laps)
     }
 
     /// How the engine holds the request's values.
@@ -1341,11 +1492,25 @@ impl CardEngine {
             assert!(wr.file.is_some() || wr.segs.len() == segs, "R's segments are the circuit's");
             let t0 = Instant::now();
             let t = self.t;
+            let fits = match (self.form(), self.given.as_ref()) {
+                (Some(c), Some(g)) => g.fits(circ, c),
+                _ => false,
+            };
             let cells = match self.form() {
                 None => Cells::of_segments(t, (0..segs).map(|s| wr.seg_values(s))),
-                // Milestone M38: R's copy and side table, every value at its array's class in the weights file.
+                // Milestone M38: R's copy and side table, every value at its array's class in the weights file; since
+                // milestone M43 the one an engine before made, where it was given one made for the same layout.
                 Some(_) => {
-                    let (r, cells) = self.r_copy(circ, wr);
+                    let given = self.given.take();
+                    let (r, cells) = match given {
+                        Some(g) if fits => (g.r, g.cells),
+                        other => {
+                            // A copy for another layout goes before this one is made: never two at once.
+                            drop(other);
+                            self.r_made += 1;
+                            self.r_copy(circ, wr)
+                        }
+                    };
                     self.r = Some(r);
                     cells
                 }
@@ -1355,11 +1520,14 @@ impl CardEngine {
         }
     }
 
-    /// `R` as milestone M38 holds it for the whole proof, made once an engine: its `int8` arrays in R's column order
+    /// `R` as milestone M38 holds it for the whole proof: its `int8` arrays in R's column order
     /// (`Circuit::weights_layout`), a byte an entry, with zeros where another array lies (the copy); its header and
-    /// its 32-bit arrays, each a segment at its class (the side table). Each segment is copied to the table's
-    /// memory a word an entry and packed there at its class, every value checked: one outside its class is an error
-    /// that names the array. The cells read from them, and `R`'s columns are made of them ([`CardEngine::r_column`]).
+    /// its 32-bit arrays, each a segment at its class (the side table). Each value is checked: one outside its class
+    /// is an error that names the array. The cells read from them, and `R`'s columns are made of them
+    /// ([`CardEngine::r_column`]). Since milestone M43 the `int8` values are made from the weights and packed on the
+    /// host, a piece of a column at a time on every thread ([`pack_i8`], the table's `pack` written for the host), and
+    /// sent a byte an entry; the side table's segments as before, a word an entry packed by the table. The bytes are
+    /// those of the table's `pack` (tests/classes.rs), and a session makes them once ([`RHeld`]).
     fn r_copy(&self, circ: &Circuit<Kind>, wr: &Reader) -> (RCopy, Cells) {
         let t = self.t;
         let c = self.form().expect("R's copy holds each value at its class");
@@ -1392,33 +1560,45 @@ impl CardEngine {
         let mut seg: Vec<(u64, u32)> = vec![(0, 0); n_segs];
         let mut side = vec![false; n_segs];
         let (mut copy_entries, mut side_entries) = (0u64, 0u64);
+        // The host's bytes of a piece, at most a column's, used again from piece to piece; the laps of the record.
+        let mut bytes: Vec<u8> = Vec::new();
+        let (mut packed, mut sent, mut sides) = (Duration::ZERO, Duration::ZERO, Duration::ZERO);
         for s in 0..n_segs {
-            let v = wr.seg_values(s);
             let class = c.r[s];
             if class == Class::I8 {
                 for &(col, from, at, n) in &by_seg[s] {
-                    // A piece at a time, at most a column: the table's memory never holds a whole long segment wide.
-                    let wide = Buf::of(t, words(&v[from..from + n]));
-                    // SAFETY: the piece's `n` words, and its `n` bytes inside the column.
-                    let bad = unsafe { (t.pack)((keep[col].buf.p as *mut u8).add(at) as *mut c_void, wide.w(), class.code(), n as u64) };
+                    let t0 = Instant::now();
+                    if bytes.len() < n {
+                        bytes.resize(n, 0);
+                    }
+                    let (bad, first) = pack_i8(wr, s, from, &mut bytes[..n]);
                     if bad != 0 {
-                        let (i, x) = misfit(class, &v).expect("a value outside the class");
+                        let (i, x) = first.expect("a value outside the class");
                         panic!("{}: the value {x:#x} at {i} is outside the class {class:?}, and so are {} more", c.r_name(s), bad - 1);
                     }
+                    let t1 = Instant::now();
+                    packed += t1 - t0;
+                    // SAFETY: the piece's `n` bytes, inside the column.
+                    unsafe { (t.put)((keep[col].buf.p as *mut u8).add(at) as *mut c_void, bytes.as_ptr() as *const c_void, n as u64) };
+                    sent += t1.elapsed();
                 }
                 let (col, _, at, _) = by_seg[s][0];
                 seg[s] = (at as u64, col as u32);
-                copy_entries += v.len() as u64;
+                copy_entries += 1u64 << circ.wsegs[s].log;
             } else {
+                let t0 = Instant::now();
+                let v = wr.seg_values(s);
                 assert!(v.len() <= height, "{}: a side segment within a column's height", c.r_name(s));
                 let col = Self::hold_as(t, &v, class).unwrap_or_else(|why| panic!("{}: {why}", c.r_name(s)));
                 seg[s] = (0, keep.len() as u32);
                 keep.push(col);
                 side[s] = true;
                 side_entries += v.len() as u64;
+                sides += t0.elapsed();
             }
         }
-        let r = RCopy { h, cols, pieces, side, copy_bytes: (cols * height) as u64, copy_entries, side_entries };
+        let laps = [packed.as_secs_f64(), sent.as_secs_f64(), sides.as_secs_f64()];
+        let r = RCopy { h, cols, pieces, side, copy_bytes: (cols * height) as u64, copy_entries, side_entries, segs: lay.segs.clone(), classes: c.r.clone(), laps };
         assert!(copy_entries <= r.copy_bytes, "the copy's entries within its columns");
         (r, Cells::of_copy(t, keep, seg, h))
     }
@@ -1570,7 +1750,20 @@ impl CardEngine {
     /// `R`'s copy and side table, once made (milestone M38): the copy's bytes, its `int8` entries, and the side
     /// table's entries.
     pub fn r_held(&self) -> Option<(u64, u64, u64)> {
-        self.r.as_ref().map(|r| (r.copy_bytes, r.copy_entries, r.side_entries))
+        self.r.as_ref().or(self.kept.as_ref().map(|k| &k.r)).map(|r| (r.copy_bytes, r.copy_entries, r.side_entries))
+    }
+
+    /// The bytes of each column of `R`'s copy, read back from the table's memory, with the copy's layout: each
+    /// column's pieces (segment, its first entry, its place in the column, entries) and whether each segment is in the
+    /// side table (milestone M43); for the tests.
+    pub fn r_copy_bytes(&self) -> Option<(Vec<Vec<u8>>, Vec<Vec<(usize, usize, usize, usize)>>, Vec<bool>)> {
+        let (r, cells) = match (&self.r, &self.cells[Which::Weights as usize], &self.kept) {
+            (Some(r), Some(c), _) => (r, c),
+            (_, _, Some(k)) => (&k.r, &k.cells),
+            _ => return None,
+        };
+        let cols = (0..r.cols).map(|c| cells.keep[c].buf.get_bytes(1usize << r.h)).collect();
+        Some((cols, r.pieces.clone(), r.side.clone()))
     }
 
     /// Domain `d`'s inputs that `need` names and its indicator, in the table's memory (prover.rs, `dense_of` and
@@ -2607,7 +2800,13 @@ impl Engine for CardEngine {
         }
         drop(cw);
         // The cells' pieces are the columns, which go here; under the setting N, what it kept to make a block again.
-        self.cells[which as usize] = None;
+        // Milestone M43: R's copy and side table stay for the next request of a session where the engine keeps them.
+        let cells = self.cells[which as usize].take();
+        if from_copy && self.keep_r {
+            if let (Some(r), Some(cells)) = (self.r.take(), cells) {
+                self.kept = Some(RHeld { r, cells });
+            }
+        }
         if matches!(which, Which::Request) {
             self.again = None;
         }

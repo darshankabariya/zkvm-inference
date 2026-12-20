@@ -4,6 +4,11 @@
 //! engine's bytes in the tensor phase, the engine's peak in either order, and beside SP1's server: the peak at
 //! `beside` (the pool keeps it), none at `after`; the order changes nothing else of the census; any other word is
 //! refused. From the statement alone: no weights, no witness, no card.
+//!
+//! Milestone M43 (20 Dec 2026): the order `overlap` counts as `beside`; the line `form_session` gives what a session
+//! holds between two requests (R's copy and side table, handed from one request's engine to the next) and the
+//! session's peak, the larger of the request's and of its witness with R's copy held from the start: on this census
+//! the copy kept moves no peak.
 
 use std::process::Command;
 
@@ -43,10 +48,16 @@ fn field(fields: &[(String, String)], key: &str) -> String {
 #[test]
 fn the_census_counts_the_engine_beside_sp1s_server_by_the_order() {
     let mut seen = Vec::new();
-    for order in [None, Some("beside"), Some("after")] {
+    for order in [None, Some("beside"), Some("after"), Some("overlap")] {
         let (code, out, err) = census(order);
         assert_eq!(code, Some(0), "{order:?}: {err}");
         let peak = field(&line(&out, "form_peak"), "bytes");
+        let session = line(&out, "form_session");
+        assert_eq!(field(&session, "session_peak_bytes"), peak, "{order:?}: R's copy kept between requests moves no peak here");
+        assert_eq!(field(&session, "peak_moves"), "no", "{order:?}");
+        let between: u64 = field(&session, "between_requests_bytes").parse().expect("bytes");
+        let r_copy: u64 = field(&line(&out, "form_census"), "r_copy_bytes").parse().expect("bytes");
+        assert!(between > r_copy, "{order:?}: between two requests the session holds R's copy and side table");
         let o = line(&out, "form_order");
         assert_eq!(field(&o, "sp1"), order.unwrap_or("beside"));
         assert_eq!(field(&o, "engine_tensor_phase_bytes"), peak, "{order:?}: the tensor phase holds the engine's peak");
@@ -61,6 +72,6 @@ fn the_census_counts_the_engine_beside_sp1s_server_by_the_order() {
 #[test]
 fn the_census_refuses_an_order_it_does_not_know() {
     let (code, out, err) = census(Some("first"));
-    assert_eq!((code, err.trim()), (Some(1), "tensor: CARD_SP1=first: beside or after"));
+    assert_eq!((code, err.trim()), (Some(1), "tensor: CARD_SP1=first: beside, after or overlap"));
     assert!(out.is_empty(), "a refused census printed {out}");
 }

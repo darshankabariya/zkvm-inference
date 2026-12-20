@@ -421,6 +421,11 @@ pub trait FromFile: Sync {
     fn value(&self, c: usize, i: usize) -> Gl;
     /// Segment `s`, as it would be laid out.
     fn segment(&self, s: usize) -> Vec<Gl>;
+    /// Entries `from..from + out.len()` of segment `s`, made on the calling thread (milestone M43): those of
+    /// [`FromFile::segment`], with no vector of the whole segment.
+    fn segment_part(&self, s: usize, from: usize, out: &mut [Gl]) {
+        out.copy_from_slice(&self.segment(s)[from..from + out.len()]);
+    }
 }
 
 /// Reads columns, the request's or `R`'s: each segment's values and each column's places.
@@ -473,6 +478,18 @@ impl<'a> Reader<'a> {
             None => std::borrow::Cow::Borrowed(self.seg(s)),
             Some(f) => std::borrow::Cow::Owned(f.segment(s)),
         }
+    }
+    /// Entries `from..from + out.len()` of segment `s`, those of [`Reader::seg_values`], made on the calling thread
+    /// where they are read from the weights file (milestone M43, [`FromFile::segment_part`]).
+    pub fn seg_part(&self, s: usize, from: usize, out: &mut [Gl]) {
+        match self.file {
+            None => out.copy_from_slice(&self.seg(s)[from..from + out.len()]),
+            Some(f) => f.segment_part(s, from, out),
+        }
+    }
+    /// Whether `R`'s values are read from the weights file, not laid out.
+    pub fn from_file(&self) -> bool {
+        self.file.is_some()
     }
 }
 

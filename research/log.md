@@ -4706,3 +4706,49 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
 - Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License
   Agreements; whoever runs `scripts/m30-setup.sh` is bound by them. Only their descriptions were read. No security
   claim.
+
+## 20 Dec 2026: milestone M43, R's copy once a session and SP1 beside the next tensor proof, on the laptop
+
+- **What was slow.** In milestone M42's session of Llama 3.1 8B on one H200 (five requests of 512 + 512 tokens,
+  `CARD_SP1=after`, every block held), each request's tensor proof took 196.2 to 197.5 s, and its lap "witness: inputs
+  to the card" 45.1 to 46.1 s of it (measured): `R`'s copy on the card, made again for every request. M38's way made
+  each of `R`'s values as an 8-byte word on the host, sent the 8 bytes and packed them to one on the card, piece by
+  piece: at 8B about 8.0 x 10^9 int8 entries, 64 GB made and sent to keep 8 GB, 5.69 ns an entry on the H200
+  (`model/m43_plan.py`, derived). SP1's proof of each request then took 90.2 to 94.3 s, the card alone with it; the card
+  was busy 68.9 to 70.2 % of a tensor proof and 43.6 to 54.5 % of an SP1 proof (derived from M42's samples).
+- **What changed.** (A) Under the memory by form the engine keeps `R`'s copy and its cells after `R`'s opening
+  (`keep_r`) and is given the one made before (`give_r`), used if it is of the same layout and classes, else made
+  again; the session hands it from request to request and gives it back with the card under `after`. The copy is now
+  packed on the host's threads straight from the mapped file (`pack_i8`, `Reader::seg_part`) and sent as bytes. (B)
+  `CARD_SP1=overlap`: SP1's client and key first, then request k's SP1 proof on a thread of its own while this thread
+  makes request k + 1's tensor proof, one SP1 proof at a time; a request's line follows its SP1 proof, its `seconds` the
+  time since the line before, so that the set-up and the requests sum to the session. The lines `card_session_request`
+  and `card_session` are M40's; `card_r_copy` is new. `card-session` takes the prover `mock` for tests (the guest in
+  SP1's executor, its public values checked, no SP1 file). The census reads `overlap` as `beside` and prints
+  `form_session`. No verifier, no guest and no proof changed.
+- **The laptop's figures** (`research/runs/M43-h200.md`). Llama 3.2 1B's copy of `R` on the host's build of the
+  table: 3.892 s M38's way, 1.354 s M43's (packed 1.209 s on 14 threads, sent 0.063 s), the same bytes (measured).
+  The census by form: a session holds 8.04 GB between two requests at Llama 3.1 8B (the copy and its side table), and
+  at every setting counted its peak is the request's (derived). With SP1's server beside it (26,626 MiB, M42's highest
+  sample), 22 of Llama 3.1 8B's 32 blocks held fit under the line of 132.1 GB, 21 with the tensor process's own memory
+  counted too (derived): at 21, 12 blocks go, about 95 makings a request, 4.9 s (2.6 to 12.3) a tensor proof
+  (projected). SP1's guest in its executor on M42's proof of 512 + 512 tokens: 455,022,508 cycles, 572,931,955 gas, of
+  which the opening of the request 24.9 % (124,236 SHA-256 blocks: its rows, 2,446 columns wide, hashed at the leaves),
+  the zero-checks 22.0 %, the lookup arguments 21.6 %, the batching 13.0 %; on its proof of 16 + 16 tokens 389,587,471
+  gas, the opening 4.2 % (measured). SP1's step on the H200 through those two points: 0.131 s a million gas and 17.7 s
+  a proof (derived).
+- **Projected on one H200** (`model/m43_plan.py`, with the set-up marked as once a session): a reply of Llama 3.1 8B
+  245.9 s with A (5,704 times the benchmark's serving time, asserted), 176.5 to 213.0 s with A and B at 21 blocks held
+  (4,093 to 4,940 times), against M42's 289.9 s (6,725 times, measured and derived); GPT-2 124M's 31.4 to 40.1 s with A
+  and B against M42's 44.3 s under `beside`. The low end has the card's busy time of the two proofs shared with no loss,
+  the high end each one's added whole to the other's: without MPS two processes take the card by turns.
+- **One SP1 proof for a session's five replies** (read from the benchmark's `STANDARD.md`, not built): its figure 14
+  divides a proof's bytes by the requests it covers, but its integrity criterion asks for a bound of one reply or of
+  each member of the batch, and its proving batch is the workload's batch size, 1 for Llama 3.1 8B: not clearly
+  accepted. It would be another guest program and key.
+- **Tests** (the laptop, host's build): `crates/tensor-card/tests/rcopy.rs` (5 tests, and one ignored timing);
+  `crates/tensor-host/tests/session.rs`'s `the_orders_and_settings_give_the_same_bytes` (each order at off, all and 2,
+  two requests, the prover `mock`) and `tests/order.rs`, run with `--features card-host`; `scripts/m20-local.sh`
+  passed (1,424 s) and `scripts/test-all.sh --quick` passed (2,310 s). Llama 3.2 1B and Llama 3.1
+  8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs
+  `scripts/m30-setup.sh` is bound by them. No security claim.

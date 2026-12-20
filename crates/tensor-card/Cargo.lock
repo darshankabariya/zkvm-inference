@@ -173,6 +173,7 @@ dependencies = [
  "intgemma3-model",
  "intgpt2-model",
  "intllama3-model",
+ "rayon",
  "tensor-full",
  "tensor-model",
  "tensor-model-prove",

@@ -17,6 +17,14 @@
 //! and in one at `after`, with the memory of M38 (`the_sessions_two_orders_give_the_same_proofs`, four of SP1's proofs,
 //! ignored as the first; with the same three variables it passed in 1,807 s, at 16.0 GB resident, 19 Dec 2026); and, not
 //! ignored, the refusals of an order and of a prover this build does not know, before anything is read or written.
+//!
+//! Milestone M43 (20 Dec 2026) adds the order `overlap` and `R`'s copy made once a session: two requests of synth-b in
+//! a session of each order (`beside`, `after`, `overlap`) at each memory (`off`, `all`, `2`), with SP1's prover `mock`,
+//! which runs the guest in SP1's executor, checks its public values and writes no SP1 file
+//! (`the_orders_and_settings_give_the_same_bytes`, not ignored: no proof of SP1's is made). Every tensor proof and
+//! claim is `card-prove`'s, the public values are the same in every session, one copy of `R` is made a session under
+//! the memory by form, and under `overlap` SP1's run of request 0 is beside the tensor proof of request 1 on the clock.
+//! It adds `overlap` to M40's ignored test of the orders too, with SP1's CPU prover (six of SP1's proofs).
 #![cfg(feature = "card-host")]
 
 use std::path::Path;
@@ -198,15 +206,19 @@ fn the_session_holds_the_memory_of_m38() {
 /// `card_prove` comes before the first `card_sp1_prove` and the card is given back between them (on the host's build
 /// there is no card, so its figures are 0), under `beside` each request's SP1 proof follows its tensor proof; and each
 /// `card_session_request` follows its SP1 proof, its proofs' times in order.
+///
+/// Milestone M43 adds the order `overlap` to this test (six of SP1's proofs): its lines in the order of `beside` up to
+/// request 0's tensor proof, then request 0's SP1 proof made beside request 1's tensor proof, each request's line after
+/// its SP1 proof.
 #[test]
-#[ignore = "four of SP1's proofs on the CPU: run with --ignored"]
+#[ignore = "six of SP1's proofs on the CPU: run with --ignored"]
 fn the_sessions_two_orders_give_the_same_proofs() {
     let f = fixture(2, "order");
     let (dir, desc, w, piece, requests) = (&f.dir, &f.desc, f.weights.as_str(), f.piece.as_str(), &f.requests);
     let on = [("CARD_TREES", "card"), ("CARD_WITNESS", "card"), ("CARD_MEMORY", "all")];
     let mut sp1_values: Vec<Vec<Vec<u8>>> = Vec::new();
     let mut proofs: Vec<Vec<Vec<u8>>> = Vec::new();
-    for order in ["beside", "after"] {
+    for order in ["beside", "after", "overlap"] {
         let out = dir.join(format!("session-{order}"));
         let vars = [on[0], on[1], on[2], ("CARD_SP1", order)];
         let mut args = vec!["card-session", w, piece, out.to_str().expect("a path"), "cpu"];
@@ -235,6 +247,9 @@ fn the_sessions_two_orders_give_the_same_proofs() {
         assert!(sp1.iter().zip(&request).all(|(s, r)| s < r), "{order}: a request's line before its SP1 proof");
         if order == "after" {
             assert!(prove[1] < before[0] && before[0] < client[0] && client[0] < setup[0] && setup[0] < sp1[0], "{order}: {prove:?} {before:?} {client:?} {setup:?} {sp1:?}");
+        } else if order == "overlap" {
+            assert!(before[0] < client[0] && client[0] < setup[0] && setup[0] < prove[0], "{order}: {before:?} {client:?} {setup:?} {prove:?}");
+            assert!(prove[0] < sp1[0] && prove[1] < request[0] && request[0] < sp1[1], "{order}: {prove:?} {sp1:?} {request:?}");
         } else {
             assert!(before[0] < client[0] && client[0] < setup[0] && setup[0] < prove[0], "{order}: {before:?} {client:?} {setup:?} {prove:?}");
             assert!(prove[0] < sp1[0] && sp1[0] < prove[1] && prove[1] < sp1[1], "{order}: {prove:?} {sp1:?}");
@@ -276,8 +291,8 @@ fn the_sessions_two_orders_give_the_same_proofs() {
         proofs.push(mine);
         sp1_values.push(values);
     }
-    assert!(proofs[0] == proofs[1], "the two orders' tensor proofs and claims are not the same bytes");
-    assert!(sp1_values[0] == sp1_values[1], "the two orders' SP1 public values are not the same bytes");
+    assert!(proofs.windows(2).all(|p| p[0] == p[1]), "the orders' tensor proofs and claims are not the same bytes");
+    assert!(sp1_values.windows(2).all(|v| v[0] == v[1]), "the orders' SP1 public values are not the same bytes");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -303,9 +318,85 @@ fn the_session_refuses_an_order_or_a_prover_it_does_not_know() {
     let out = dir.join("session");
     let o = out.to_str().expect("a path");
     let (code, err) = tensor_fails(&[("CARD_SP1", "later")], &["card-session", "no-such-weights.bin", "20", o, "cpu", "no-such-request.txt"]);
-    assert_eq!((code, err.trim()), (Some(1), "tensor: CARD_SP1=later: beside or after"));
+    assert_eq!((code, err.trim()), (Some(1), "tensor: CARD_SP1=later: beside, after or overlap"));
     let (code, err) = tensor_fails(&[("CARD_SP1", "after")], &["card-session", "no-such-weights.bin", "20", o, "tpu", "no-such-request.txt"]);
     let has = if cfg!(feature = "cuda") { "cpu and cuda" } else { "cpu" };
     assert_eq!((code, err.trim().to_string()), (Some(1), format!("tensor: the prover tpu: this build has {has}")));
     assert!(!out.exists() && !dir.exists(), "a refused session made its folder");
+}
+
+/// Milestone M43: two requests of synth-b at 8 + 8 tokens in a session of each order and each memory, with the trees and
+/// the witness the table's and SP1's prover `mock` (the guest run in SP1's executor, its public values checked, no SP1
+/// file written: a mock proof is no proof). In every session: each tensor proof and claim the same bytes as
+/// `card-prove`'s, whatever the memory; SP1's public values the same in every session (their SHA-256 on the lines);
+/// the requests' lines in order, the set-up and the requests summing to the session; under the memory by form one copy
+/// of `R` a session, made by request 0 and given to request 1 (`card_r_copy`), none under `off`; under `after` the card
+/// given back; under `overlap` SP1's run of request 0 beside request 1's tensor proof on the clock, under `beside`
+/// after it.
+#[test]
+fn the_orders_and_settings_give_the_same_bytes() {
+    let f = fixture(2, "orders");
+    let (dir, desc, w, piece, requests) = (&f.dir, &f.desc, f.weights.as_str(), f.piece.as_str(), &f.requests);
+    let on = [("CARD_TREES", "card"), ("CARD_WITNESS", "card")];
+    let mut want: Vec<Vec<u8>> = Vec::new();
+    for (k, request) in requests.iter().enumerate() {
+        let (one_proof, one_claim) = (dir.join(format!("one-{k}.proof")), dir.join(format!("one-{k}.claim")));
+        let (op, oc) = (one_proof.to_str().unwrap(), one_claim.to_str().unwrap());
+        tensor_with(desc, &on, &["card-prove", w, request, piece, op, oc]);
+        want.push(std::fs::read(&one_proof).unwrap());
+        want.push(std::fs::read(&one_claim).unwrap());
+    }
+    let mut values: Option<Vec<String>> = None;
+    for memory in ["off", "all", "2"] {
+        for order in ["beside", "after", "overlap"] {
+            let what = format!("{order}, {memory}");
+            let out = dir.join(format!("session-{order}-{memory}"));
+            let vars = [on[0], on[1], ("CARD_MEMORY", memory), ("CARD_SP1", order)];
+            let mut args = vec!["card-session", w, piece, out.to_str().expect("a path"), "mock"];
+            args.extend(requests.iter().map(|s| s.as_str()));
+            let session = tensor_with(desc, &vars, &args);
+            assert_eq!(fields(&session, "card_session_setup", "sp1"), [order], "{what}");
+            assert_eq!(fields(&session, "card_session", "sp1"), [order], "{what}");
+            assert_eq!(fields(&session, "card_session_request", "index"), ["0", "1"], "{what}");
+            assert_eq!(fields(&session, "card_session_request", "sp1_proof"), ["none"; 2], "{what}: the prover mock writes no SP1 file");
+            assert_eq!(fields(&session, "card_sp1_prove", "kind"), ["mock"; 2], "{what}");
+            assert_eq!(fields(&session, "card_sp1_prove", "public_values_equal_claim_C_description"), ["yes"; 2], "{what}");
+            assert_eq!(fields(&session, "card_memory", "setting"), [memory; 2], "{what}");
+            let given = if order == "after" { "yes" } else { "no" };
+            assert_eq!(fields(&session, "card_session_before_sp1", "given_back"), [given], "{what}");
+            // R's copy: made once a session under the memory by form, none under M36's.
+            let (copies, copy) = if memory == "off" { (["0", "0"], ["none", "none"]) } else { (["1", "0"], ["made", "given"]) };
+            assert_eq!(fields(&session, "card_r_copy", "copies_made"), copies, "{what}");
+            assert_eq!(fields(&session, "card_r_copy", "copy"), copy, "{what}");
+            // The files: card-prove's bytes; no SP1 file, no temporary file.
+            for k in 0..2 {
+                assert!(std::fs::read(out.join(format!("{k}.proof"))).unwrap() == want[2 * k], "{what}, request {k}: the tensor proof is not card-prove's");
+                assert!(std::fs::read(out.join(format!("{k}.claim"))).unwrap() == want[2 * k + 1], "{what}, request {k}: the claim is not card-prove's");
+            }
+            let names: Vec<String> = std::fs::read_dir(&out).unwrap().filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            assert!(names.iter().all(|n| n.ends_with(".proof") || n.ends_with(".claim")), "{what}: {names:?}");
+            // The public values, the same in every session.
+            let pv = fields(&session, "card_sp1_prove", "public_values_sha256");
+            match &values {
+                None => values = Some(pv),
+                Some(v) => assert_eq!(&pv, v, "{what}: the public values"),
+            }
+            // The clock: request 0's SP1 run against request 1's tensor proof.
+            let t = |f: &str, k: usize| -> f64 { fields(&session, "card_session_request", f)[k].parse().expect("seconds") };
+            let (sp1_from, sp1_to, t1_from, t1_to) = (t("sp1_from_unix", 0), t("sp1_to_unix", 0), t("tensor_from_unix", 1), t("tensor_to_unix", 1));
+            match order {
+                "overlap" => assert!(
+                    sp1_from < t1_to && t1_from < sp1_to,
+                    "{what}: SP1's run of request 0 ({sp1_from:.3} to {sp1_to:.3}) beside request 1's tensor proof ({t1_from:.3} to {t1_to:.3})"
+                ),
+                "beside" => assert!(sp1_to <= t1_from, "{what}: request 1's tensor proof after request 0's SP1 run"),
+                _ => assert!(t1_to <= sp1_from, "{what}: every tensor proof before the first SP1 run"),
+            }
+            let total: f64 = fields(&session, "card_session", "seconds")[0].parse().expect("seconds");
+            let setup_s: f64 = fields(&session, "card_session_setup", "setup_s")[0].parse().expect("seconds");
+            let parts: f64 = fields(&session, "card_session_request", "seconds").iter().map(|s| s.parse::<f64>().expect("seconds")).sum::<f64>() + setup_s;
+            assert!((total - parts).abs() < 1.0 + 0.01 * total, "{what}: the set-up and the requests sum to {parts:.3} s, the session {total:.3} s");
+        }
+    }
+    let _ = std::fs::remove_dir_all(dir);
 }

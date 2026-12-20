@@ -743,6 +743,15 @@ Llama 3.2 1B's request of 16 + 16 tokens and the census (`research/runs/M39-lapt
 `scripts/m39-gpu.sh`, packed by `scripts/m39-bundle.sh`; `python3 -I model/m39_plan.py` gives its GPU-hours,
 projected.
 
+**R's copy once a session, and SP1 beside the next tensor proof (milestone M43).** Under `CARD_MEMORY=all` or N a
+session makes `R`'s copy on the card once and hands it from each request's engine to the next; the copy is packed on
+the host's threads and sent as bytes. `CARD_SP1=overlap` makes request k's SP1 proof while the card makes request
+k + 1's tensor proof. On the laptop, `cargo test --release --test rcopy` in `crates/tensor-card` holds the copy to the
+table's pack byte for byte and a session's proofs through one copy to the CPU prover's;
+`cargo test --release --features card-host --test session --test order` in `crates/tensor-host` holds every order and
+memory setting of a session to `card-prove`'s bytes with SP1's prover `mock` (no SP1 proof is made), and the census's
+`overlap`. `python3 -I model/m43_plan.py` derives the plan's figures from `research/runs/M43-h200.md`.
+
 ## Build B: prove a request and check its proof
 
 Build B is built for GPT-2 124M only. Three ways in, from the cheapest; none needs the first design's set-up beyond
@@ -913,6 +922,7 @@ python3 -I model/m38_h200.py      # milestone M38 on two H200s: the card's check
 python3 -I model/m39_int8.py      # milestone M39: the card's int8 products of Llama 3's form, every sum of a pair of pieces and every whole sum against 2^31, at Llama 3.2 1B's and Llama 3.1 8B's sizes and the largest the statement takes (derived)
 python3 -I model/m39_census.py    # milestone M39: the census of Llama 3's form with the card's witness held to the engine's own count on Llama 3.2 1B's request of 16 + 16 tokens, then Llama 3.2 1B's and Llama 3.1 8B's requests of 512 + 512 tokens beside an H200's memory (research/runs/M39-laptop.md)
 python3 -I model/m39_plan.py      # milestone M39, before its rental: the GPU-hours of scripts/m39-gpu.sh on one H200, projected from M36's, M32's and M30's records and the laptop's run (research/runs/M39-laptop.md)
+python3 -I model/m43_plan.py      # milestone M43, before its rental: R's copy once a session and SP1 beside the next tensor proof, projected for Llama 3.1 8B and GPT-2 124M on one H200 from M42's run; SP1's cycles by stage (research/runs/M43-h200.md)
 python3 -I model/m37_layout.py    # milestone M37: the request's columns laid out block by block, and RMSNorm's quotient held by form; the layouts against M33's, the census's n and height at every number of exceptions, the three builds' proofs and guests' gas on GPT-2 124M's, Gemma 3 270M's and Llama 3.2 1B's requests of 16 + 16 tokens, the layout's change beside its projection, the tamper cases (research/runs/M37-layout.md)
 python3 -I model/soundness_b.py --check  # build B's soundness terms on each model's full request and the largest under each way of mending them; the note holds this output (research/soundness-terms-build-b.md)
 python3 -I model/soundness_bound_b.py --check  # a draft for the maintainer's decision (P-12): the conjectured bound of M33's program from those terms; the draft holds this output (research/soundness-bound-build-b.md)
