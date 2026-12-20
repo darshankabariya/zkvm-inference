@@ -199,7 +199,8 @@ tests/           data for the tests of the integer GPT-2 and of the check: the p
 scripts/         test-all.sh runs every test; m1-exit-test.sh is the exit test of milestone M1 (the integer
                  GPT-2 124M, the NumPy and the Rust forward pass bit for bit, and its fidelity report);
                  m1-setup.sh makes the Python environment, downloads GPT-2 and converts it, m10-setup.sh
-                 does the same for Gemma 3 270M, and m30-setup.sh for Llama 3.2 1B or Llama 3.1 8B;
+                 does the same for Gemma 3 270M, and m30-setup.sh for Llama 3.2 1B, Llama 3.1 8B or
+                 Llama 3.1 8B Instruct;
                  env.sh holds the paths and checks the others share; install-protoc.sh; m5-bundle.sh,
                  m5-gpu-setup.sh and m5-gpu-run.sh are for the rented GPU machine: build B's run there
                  (m20-gpu.sh, step 2) makes SP1's set-up with them, and SP1's smallest proof of the
@@ -300,6 +301,7 @@ without `sudo`.
 | Gemma 3 270M, its integer weights file | the second architecture (milestone M10); not needed for `scripts/test-all.sh --quick` | `scripts/m10-setup.sh`, after reading the paragraph on it below: the model has its own terms |
 | Llama 3.2 1B, its integer weights file | `scripts/m30-llama3.sh` (milestone M30), `scripts/m33-fix.sh` (milestone M33) and `scripts/m37-layout.sh` (milestone M37) only; not needed for `scripts/test-all.sh` | `scripts/m30-setup.sh`, after reading the paragraph on it below: the model has its own terms, and Meta's repository hands its files out only to a login whose request Meta has accepted |
 | Llama 3.1 8B, its integer weights file | `scripts/m31-llama3-8b.sh` (milestone M31) only, on a machine with much memory but for its stage `tamper`; not needed for `scripts/test-all.sh` | `scripts/m30-setup.sh 8b`, after reading the paragraph on it below: the model has its own terms, and Meta's repository hands its files out only to a login whose request Meta has accepted |
+| Llama 3.1 8B Instruct, its integer weights file | the inference-proofs benchmark's rung of Llama 3.1 8B (milestone M44); not needed for `scripts/test-all.sh` | `scripts/m30-setup.sh 8b-instruct`, after reading the paragraph on it below: the model has its own terms; its files come without a login from the copy that the benchmark pins, each held to the benchmark's size and SHA-256 |
 | A git that keeps symbolic links | `crates/guest`, `crates/guest-gemma3`, `crates/verifier-gemma3` | the default on macOS and Linux; on Windows see below |
 
 **Symbolic links, and Windows.** `crates/guest`, `crates/guest-gemma3` and `crates/verifier-gemma3` reach other
@@ -396,6 +398,17 @@ policy; **whoever runs the script downloads the model and is bound by them**. Me
 only to a Hugging Face login whose request Meta has accepted (the form on the model's page, then
 `convert/.venv/bin/hf auth login`); the script uses that login and never reads, prints or stores a token. It takes
 the files from Meta's repositories only, never from a copy: if the repository does not hand them out, it stops.
+
+**Llama 3.1 8B Instruct (milestone M44)**, the model of the inference-proofs benchmark's rung of Llama 3.1 8B, is the
+one exception, approved by the maintainer on 21 Dec 2026. `scripts/m30-setup.sh 8b-instruct` downloads it without a
+login or a token from the copy that the benchmark pins, `unsloth/Llama-3.1-8B-Instruct` at revision
+`4699cc75b550f9c6f3173fb80f4703b62d946aa5`, into the ignored `attachments/raw/llama3-8b-instruct/`, and stops unless
+each of its ten files has the size and SHA-256 that the benchmark's workload `l1-l31-8b-p512-o512` lists (at the
+benchmark's commit `195e539`); it checks the tracked token ids against the copy's tokenizer and converts the weights
+into `out/llama3-8b-instruct-int.bin`, 8,038,383,436 bytes, ignored. Its four weight files and their index are, byte
+for byte, those of Meta's `meta-llama/Llama-3.1-8B-Instruct` at revision `0e9e39f2` (Hugging Face's listing, 20 Dec
+2026). It is Meta's model, released under Meta's Llama 3.1 Community License Agreement with Meta's acceptable use
+policy; **whoever runs the script downloads the model and is bound by them**. Nothing else is taken from a copy.
 
 What is tracked of Gemma 3 270M and what is not follows the table above for GPT-2: no weights, no
 tokenizer or configuration file, no integer weights file, no hints and no proof; tracked are SHA-256
@@ -801,7 +814,7 @@ scripts/m20-local.sh           # roadmap items 14 and 15's kit on this machine: 
 scripts/m16-local.sh           # roadmap item 13's kit on this machine: crates/tensor-gpu's host code against the CPU prover, clang's syntax check of cuda/bench.cu, the projection's tests, the rental's script rehearsed with stand-ins for the card's tools (seconds once built; needs clang and no model)
 scripts/m28-compare.sh BEFORE AFTER  # milestone M28's stop rule: two builds of `tensor` taking turns on the same requests, R in memory against R by streaming, the time and the guest's gas of each (4,603 s in research/runs/M28-compare.md, once built; BEFORE is commit a7ec9be's build, the script's comments say how)
 scripts/m28-root-scale.sh      # milestone M28: R by streaming on made-up weights files of GPT-2's decoder of 2^31 and 2^33 elements, their time and peak memory (743 s in research/runs/M28-compare.md; 9.6 GB of files in out/m28/scale/, removed at the end)
-scripts/m30-setup.sh [1b|8b]    # milestones M30 and M31: Llama 3.2 1B (or Llama 3.1 8B) from Meta's repository, its token ids checked, its integer weights file; the model has its own terms ("Set up")
+scripts/m30-setup.sh [1b|8b|8b-instruct]  # milestones M30, M31 and M44: Llama 3.2 1B (or Llama 3.1 8B) from Meta's repository, or Llama 3.1 8B Instruct from the copy that the inference-proofs benchmark pins, each file held to the benchmark's size and SHA-256; its token ids checked, its integer weights file; the model has its own terms ("Set up")
 scripts/m30-llama3.sh BEFORE AFTER  # milestone M30: GPT-2 124M against M28's build as in M29, then Llama 3.2 1B's R, its request of 16 + 16 tokens with R's values from the mapped file, its guest and its tamper cases, and Gemma 3 270M's request with R's values from the file and laid out (research/runs/M30-llama3.md)
 scripts/m31-llama3-8b.sh STAGE [TENSOR]  # milestone M31, on a Linux machine with much memory: Llama 3.1 8B's conversion, fidelity, crates/llama3's replies beside it, the census of its requests' memory and Llama 3.2 1B's, the disk of the witness, its request of 16 + 16 tokens with R, the guest and the tamper cases; one stage a call, convert, fidelity, agree, census, census1b, disk or prove (research/runs/M31-llama3-8b.md, "How it was run")
 scripts/m33-fix.sh BEFORE AFTER Q241  # milestone M33: GPT-2 124M's request of 16 + 16 tokens with the build before, M33's and the way of 241 queries taking turns, three times each, then Gemma 3 270M's and Llama 3.2 1B's requests, their guests and their tamper cases with M33's build (7,023 s in research/runs/M33-fix.md; BEFORE is commit 61a87bc's build, Q241 this commit's changed by `--q241`: the script's header)
@@ -931,6 +944,8 @@ python3 -I model/m39_census.py    # milestone M39: the census of Llama 3's form 
 python3 -I model/m39_plan.py      # milestone M39, before its rental: the GPU-hours of scripts/m39-gpu.sh on one H200, projected from M36's, M32's and M30's records and the laptop's run (research/runs/M39-laptop.md)
 python3 -I model/m43_plan.py      # milestone M43, before its rental: R's copy once a session and SP1 beside the next tensor proof, projected for Llama 3.1 8B and GPT-2 124M on one H200 from M42's run; SP1's cycles by stage (research/runs/M43-h200.md)
 python3 -I model/m43_h200.py      # milestone M43's run on one H200, 20 Dec 2026: what R's copy once a session and SP1 beside the next tensor proof gave GPT-2 124M's and Llama 3.1 8B's sessions, the proofs against M42's run's, the card's use and memory, the rental (research/runs/M43-h200.md)
+python3 -I model/m44_instruct.py  # milestone M44, 21 Dec 2026: Llama 3.1 8B Instruct's file, its R on the laptop with GPT-2 124M's and Llama 3.2 1B's as controls, R's time on the benchmark's machine, projected
+python3 -I model/m44_bound.py --check  # milestone M44: D-026's terms for Llama 3.1 8B and its Instruct model and the program recorded since M37, from the record's census; SECURITY.md holds its sentence
 python3 -I model/m37_layout.py    # milestone M37: the request's columns laid out block by block, and RMSNorm's quotient held by form; the layouts against M33's, the census's n and height at every number of exceptions, the three builds' proofs and guests' gas on GPT-2 124M's, Gemma 3 270M's and Llama 3.2 1B's requests of 16 + 16 tokens, the layout's change beside its projection, the tamper cases (research/runs/M37-layout.md)
 python3 -I model/soundness_b.py --check  # build B's soundness terms on each model's full request and the largest under each way of mending them; the note holds this output (research/soundness-terms-build-b.md)
 python3 -I model/soundness_bound_b.py --check  # a draft for the maintainer's decision (P-12): the conjectured bound of M33's program from those terms; the draft holds this output (research/soundness-bound-build-b.md)

@@ -54,7 +54,7 @@ fn another_description_is_refused() {
     }
     // The proof says GPT-2 124M's description; the caller expects another model's.
     let values = public_values(&expected);
-    for name in ["llama-3.2-1b.txt", "llama-3.1-8b.txt", "gemma-3-270m.txt"] {
+    for name in ["llama-3.2-1b.txt", "llama-3.1-8b.txt", "llama-3.1-8b-instruct.txt", "gemma-3-270m.txt"] {
         let other: [u8; 32] = Sha256::digest(description(name)).into();
         assert_eq!(compare(&values, &expected, &other).unwrap_err().word(), "description", "{name}");
     }

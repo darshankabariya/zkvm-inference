@@ -44,6 +44,14 @@ others, which is not established in writing; assuming the statement's design, a 
 comparisons, above (derived by `python3 -I model/soundness_bound_b.py`; written out in
 [`research/soundness-bound-build-b.md`](research/soundness-bound-build-b.md)). A quantum prover is not treated.
 
+For Llama 3.1 8B and Llama 3.1 8B Instruct, whose description is Llama 3.1 8B's but for the model's name, and the
+program recorded on `main` since milestone M37, the same expression is Q x 2^-100.25 + Q^2 x 2^-247.9 + e_SP1: its
+largest term each opening's queries, no term under 100 bits, and every other term summed 2^-100.46 (derived by
+`python3 -I model/m44_bound.py` from the census of their statement in
+[`research/runs/M44-instruct-8b.md`](research/runs/M44-instruct-8b.md), section 6; conjectured on the same basis and
+the same assumptions as above). Llama 3.1 8B and Llama 3.1 8B Instruct are Meta's models, released under Meta's Llama
+3.1 Community License Agreement; whoever runs `scripts/m30-setup.sh` is bound by it.
+
 Build B's stated soundness level is this conjectured bound: its basis is heuristic, and no written argument yet
 covers its protocol as composed (D-029). The first design's proofs, of the release `v0.1.0`, are SP1 compressed proofs too; the check inside their
 guest program is the draft `SPEC-0002`.

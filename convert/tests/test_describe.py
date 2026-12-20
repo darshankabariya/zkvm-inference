@@ -47,6 +47,9 @@ CONFIGS = {
         "tie_word_embeddings": False,
     },
 }
+# Llama 3.1 8B Instruct (milestone M44): the same fields as Llama 3.1 8B, from the configuration of the copy that the
+# inference-proofs benchmark pins; only the model's name differs in its description.
+CONFIGS["llama-3.1-8b-instruct"] = dict(CONFIGS["llama-3.1-8b"])
 
 
 def tracked(name):
@@ -84,7 +87,7 @@ class Descriptions(unittest.TestCase):
 
     def test_the_notices_are_written(self):
         self.assertIn(b"Gemma Terms of Use (https://ai.google.dev/gemma/terms)", tracked("gemma-3-270m"))
-        for name in ("llama-3.2-1b", "llama-3.1-8b"):
+        for name in ("llama-3.2-1b", "llama-3.1-8b", "llama-3.1-8b-instruct"):
             self.assertIn(b"Llama Community License Agreement", tracked(name))
         for name in CONFIGS:
             self.assertIn(b"This file holds no weights." if name != "gpt2-124m" else b"SPEC-0003", tracked(name))
