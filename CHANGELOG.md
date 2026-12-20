@@ -5,6 +5,30 @@ all, milestone by milestone.
 
 ## Not released
 
+- **R's copy once a session, and SP1 beside the next tensor proof** (milestone M43, 20 Dec 2026, the laptop's part;
+  `research/runs/M43-h200.md`). With the cells held by form (`CARD_MEMORY=all` or N), `tensor card-session` makes `R`'s
+  copy on the card and its side table once, at the first request's first use of `R`, and hands them from each request's
+  engine to the next: in milestone M42's session of Llama 3.1 8B on one H200 the copy took 45.1 to 46.1 s of each
+  request's 196 to 197 s tensor proof (measured). The copy is also made a new way, packed to a byte an entry on the
+  host's threads and sent as bytes, where M38's way sent 8 bytes an entry and packed them on the card: on the laptop,
+  Llama 3.2 1B's copy took 1.354 s against 3.892 s, the same bytes (measured). A session has a third order,
+  `CARD_SP1=overlap`: SP1's proof of request k is made while the card makes request k + 1's tensor proof. On the
+  laptop's host build of the card's table, every tensor proof and claim of a session is `card-prove`'s in every order and
+  at every memory setting, and SP1's public values are the same (with SP1's prover `mock`, which makes no proof). With
+  SP1's server beside it, Llama 3.1 8B's engine fits the card's line of 132.1 GB with 21 of its 32 blocks held (derived).
+  SP1's guest on M42's proof of 512 + 512 tokens counts 455,022,508 cycles and 572,931,955 gas, a quarter of it the
+  opening of the request (measured on the laptop). On one rented H200, 20 Dec 2026, sessions of five requests of
+  512 + 512 tokens with both: Llama 3.1 8B's `R` copy was made once in 12.469 s, where M42's session spent 45.707 s a
+  request (measured, another H200); a reply of a session of five took 250.0 s with the set-up marked, 5,798 times the
+  benchmark's serving time (asserted) per request of the session, against the 176.5 to 213.0 s projected; GPT-2
+  124M's 39.2 s. The order `overlap` saved GPT-2 124M 9.4 % a reply and cost Llama 3.1 8B 0.7 %: side by side, its two
+  proofs took 1.009 of their time one after the other (derived, `model/m43_h200.py`). One request proved alone gains
+  nothing from it. Every tensor proof and claim was M42's, byte for byte, and the ten SP1 proofs verify on the laptop.
+  The guest program and every proof's bytes are as they were.
+  Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License
+  Agreements; whoever runs `scripts/m30-setup.sh` is bound by them. New: `crates/tensor-card/tests/rcopy.rs`,
+  `model/m43_plan.py`, `model/m43_h200.py`, `scripts/m43-gpu.sh`, `scripts/m43-session.sh`, `scripts/m43-bundle.sh`.
+
 - **The batching's claims' tables a column at a time** (milestone M41, 19 Dec 2026; `research/runs/M41-laptop.md`).
   With the cells held by form (`CARD_MEMORY=all` or N), the batching's first pass, the claims' tables, called the
   card's table three times a claim and added each claim's partial sums in one thread a sum, up to 16,384 values one

@@ -26,7 +26,7 @@ use tensor_verify::sponge::{Digest, Perm16};
 
 use crate::commit::{commit, Columns, Com};
 use crate::store::FromFile;
-use crate::witness::{described, fill_part, r_columns, Values};
+use crate::witness::{described, fill_here, fill_part, r_columns, Values};
 use intgemma3_model::Model as GModel;
 use intgpt2_model::Model as IntModel;
 
@@ -157,6 +157,14 @@ impl FromFile for FileCols<'_> {
             out[o.3] = o.4;
         }
         out
+    }
+    fn segment_part(&self, s: usize, from: usize, out: &mut [Gl]) {
+        let (a, b) = self.of_seg[s];
+        fill_here(&self.wcols[a].boxes[b], from, out, &self.vals[a]);
+        let to = from + out.len();
+        for o in self.over.iter().filter(|o| o.2 == s && o.3 >= from && o.3 < to) {
+            out[o.3 - from] = o.4;
+        }
     }
 }
 

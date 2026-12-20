@@ -4539,6 +4539,7 @@ version = "0.1.0"
 dependencies = [
  "cc",
  "intgpt2-model",
+ "rayon",
  "tensor-full",
  "tensor-model",
  "tensor-model-prove",

@@ -105,6 +105,21 @@ pub fn fill_part(b: &Bx, from: usize, out: &mut [Gl], f: &(dyn Fn(usize) -> Gl +
     });
 }
 
+/// [`fill_part`] on the calling thread (milestone M43): the same values, for a caller that makes many parts at once
+/// (tensor-card's copy of `R`, a piece of a segment a thread).
+pub fn fill_here(b: &Bx, from: usize, out: &mut [Gl], f: &(dyn Fn(usize) -> Gl + Sync)) {
+    let fixed: usize = b.fixed.iter().map(|&(k, bit)| (bit as usize) << k).sum();
+    let vars = &b.vars;
+    for (k, dst) in out.iter_mut().enumerate() {
+        let at = from + k;
+        let mut i = fixed;
+        for (p, &v) in vars.iter().enumerate() {
+            i |= ((at >> p) & 1) << v;
+        }
+        *dst = f(i);
+    }
+}
+
 /// The values of one of `R`'s columns at its indices.
 pub type Values<'a> = Box<dyn Fn(usize) -> Gl + Sync + 'a>;
 

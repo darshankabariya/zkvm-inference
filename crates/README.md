@@ -1386,3 +1386,33 @@ at J of 1, 2, 6, 9, 10 and 18: units of several tiles and tables of more than 25
 `tests/m20/test_m41.py` (the card's check for a rental, `scripts/m41-card.sh`, its lines rendered from `card.rs`'s
 format strings, run with a stand-in).
 **No security claim.**
+
+## R's copy once a session, and SP1 beside the next tensor proof (milestone M43)
+
+Milestone M43 makes a session of Llama 3.1 8B's requests cheaper without changing a proof (`research/runs/M43-h200.md`,
+`model/m43_plan.py`). Under the memory by form (`CARD_MEMORY=all` or N), `R`'s copy on the card and its side table are
+made once a session, at the first request's first use of `R`, and handed from each request's engine to the next; in
+milestone M42's session of Llama 3.1 8B the copy took 45.1 to 46.1 s of every request (measured). The copy is also
+made a new way: packed to a byte an entry on the host's threads, straight from the weights file, and sent as bytes,
+where M38's way made 8-byte values, sent them and packed them on the card. And a session has a third order,
+`CARD_SP1=overlap`: SP1's proof of request k on a thread of its own while the card makes request k + 1's tensor proof,
+one SP1 proof at a time. Every tensor proof and claim is the same bytes, and so are SP1's public values. It changes
+`tensor-card` and `tensor-host`, and no verifier and no guest; no card has run it yet.
+
+| Where | What M43 added or changed |
+|---|---|
+| `tensor-card/src/engine.rs` | `pack_i8` and `i8_of` (the table's int8 encoding on the host, an entry outside the class counted and named); `r_copy` packs each piece on the host's threads into a reused buffer and sends the bytes, the side table as before; `RHeld` (`R`'s copy and its cells): `keep_r` has the engine keep it after `R`'s opening, `give_r` gives it one made before, used only if it is of the same layout and classes, else made again; `take_r`, `r_made` (copies the engine made), `r_laps` (packed, sent, side table) |
+| `tensor-card/Cargo.toml` | `rayon` `=1.12.0`, the version `tensor/model-prove` pins |
+| `tensor/model-prove/src/witness.rs`, `store.rs`, `rstream.rs` | `fill_here`, `FromFile::segment_part` and `Reader::seg_part`: part of a segment of `R`'s values made from the mapped file into a slice, on the calling thread, the values of `segment` |
+| `tensor-host/src/card.rs` | the session keeps `R`'s copy from one request's engine to the next, and gives it back with the card under `after` (`card_session_before_sp1`'s `r_copy_freed_MB`); the line `card_r_copy` (made, given or none; its bytes, entries and times); `CARD_SP1=overlap`; the prover `mock` for `card-session` (the guest in SP1's executor, its public values checked, no SP1 file written: a mock proof is no proof); `card_session_request` and `card_session` as M40 wrote them |
+| `tensor-host/src/memory.rs` | `CARD_SP1=overlap`, counted as `beside`; the line `form_session`: what a session holds between two requests and its peak, the witness of a request that starts with `R`'s copy held |
+
+Tests: `tensor-card/tests/rcopy.rs` (the host's encoding against the table's pack; `pack_i8`'s count and first misfit;
+`R`'s copy byte for byte against the table's pack of `R`'s values on the synthetic models laid out and mapped and on
+GPT-2 124M's file; a session's three requests through one copy, every proof the CPU prover's, at every block held on
+the three templates and at 1 block on GPT-2's and Llama 3's; a copy of another layout made again; none kept under `off`; ignored, the copy timed
+two ways); `tensor-host/tests/session.rs` (`the_orders_and_settings_give_the_same_bytes`: two requests of synth-b in a
+session of each order at `off`, `all` and 2 with the prover `mock`, every tensor proof and claim `card-prove`'s, the
+public values the same in every session, one copy of `R` a session under the memory by form, request 0's SP1 run beside
+request 1's tensor proof under `overlap`; M40's ignored test with the three orders); `tensor-host/tests/order.rs`
+(`overlap` in the census, and `form_session`). **No security claim.**
