@@ -4752,3 +4752,59 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   passed (1,424 s) and `scripts/test-all.sh --quick` passed (2,310 s). Llama 3.2 1B and Llama 3.1
   8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs
   `scripts/m30-setup.sh` is bound by them. No security claim.
+
+## 20 Dec 2026: milestone M43, the run's script for one H200
+
+- **The run** (`scripts/m43-gpu.sh`, its functions `scripts/m43-session.sh`, its bundle `scripts/m43-bundle.sh`; the
+  plan in `research/runs/M43-h200.md`, section 5): GPT-2 124M's session of M35's five requests of 512 + 512 tokens,
+  every block held, then Llama 3.1 8B's of M42's five at the setting 21, both with A and B; where Llama 3.1 8B's fails
+  by itself and no proof differed, its session with A alone (every block held, `CARD_SP1=after`) follows. The machine
+  downloads the two models' integer weights files and the trees of their `R` beside the build, from the maintainer's
+  own storage at addresses written on the machine for the run, each held to its SHA-256 in the bundle; each tensor
+  proof and claim is held to those of M42's run as soon as the session prints it, and one that differs ends the
+  session at once. The four windows of M42's requests (`tests/requests/llama3-8b-512x512-w128.txt` to `-w512.txt`,
+  M42's files byte for byte) come with it.
+- **Its time** (`model/m43_plan.py`, section 5, from M42's rental, measured, and the sessions, projected): 29.9 to 33.7
+  minutes billed, 0.50 to 0.56 GPU-hours (0.48 to 0.60 over the assumptions); with the session of A alone after a
+  failed one, at most 50.7 to 54.5 minutes, 0.85 to 0.91 GPU-hours. The four files, 10,313,924,812 bytes, are hidden
+  behind the build and GPT-2 124M's session at 20.7 MB/s or more (derived).
+- **B is of a session.** A request's SP1 proof still starts after its own tensor proof; B makes it beside the next
+  request's. One request proved alone gains nothing from B: the plan's figures with A and B now say "a reply of a
+  session of five" and "per request of a session of five", and it gives one request proved alone with A beside them
+  (projected).
+- **Tests**: `tests/m20/test_m43.py` (22 tests: the download from local addresses in byte ranges and in one stream,
+  each file held to its SHA-256 and no address printed; the census and the session with stand-ins whose lines are
+  rendered from `card.rs` and `memory.rs`, each stop for its reason, the session ended at once where a proof differs, a
+  session that fails by itself told apart (2), the order `after` without the overlap's check; the card freed; the
+  plan's section 5 on changed copies of the record, the fallback's session added),
+  run by `scripts/m20-local.sh`'s part 4. Llama 3.1 8B is Meta's model, released under Meta's Llama 3.1 Community
+  License Agreement; whoever runs `scripts/m30-setup.sh` is bound by it. No security claim.
+
+## 20 Dec 2026: milestone M43's run on one H200
+
+- **The run** (`scripts/m43-gpu.sh`, as `research/runs/M43-h200.md`'s section 5 planned): GPT-2 124M's session of
+  M35's five requests of 512 + 512 tokens, every block held, then Llama 3.1 8B's of M42's five at the setting 21, both
+  with A and B (`CARD_SP1=overlap`). Llama 3.1 8B's session did not fail, so its session with A alone did not run. The
+  first two calls to make a machine found no H200 free; the third ran. The run's lines are in the record's section
+  "The run on one H200, 20 Dec 2026", and `model/m43_h200.py` (new) derives its figures from them.
+- **The bytes**: each of the ten tensor proofs and claims is the one of M42's run for the same request, byte for byte;
+  each SP1 proof's public values are the claim, `C` and the description; the ten SP1 proofs verify on the laptop with
+  `tensor-model-verify`, and three changed cases are refused, each for its reason (a refused case says nothing of
+  changes that were not tried). The program is M37's.
+- **A**: Llama 3.1 8B's `R` copy made once, in 12.469 s, and given to the four other requests, whose witness's inputs
+  to the card took 0.152 to 0.172 s, against 45.707 s a request in M42's session (measured; another H200, no control).
+- **B**: GPT-2 124M's four pairs took 0.882 of the same two proofs one after the other: B saves it 4.1 s a reply of a
+  session of five, 9.4 %. Llama 3.1 8B's took 1.009: B costs it 1.7 s, 0.7 % (derived, from the session's lone
+  proofs). Side by side, Llama 3.1 8B's tensor proof took 1.60 times its time alone and its SP1 proof 2.24 times; the
+  card was 84.7 % in use in the tensor proof alone and 95.6 % side by side (derived from the samples), 25.8 s beyond
+  the plan's higher bound of a pair, which counted nothing for the two processes' turns on the card.
+- **A reply**: Llama 3.1 8B, c 250.0 s a reply of a session of five with the set-up marked, 5,798 times the benchmark's
+  serving time (asserted) per request of a session of five, against 176.5 to 213.0 s projected; one request proved
+  alone with A 258.2 s, 5,990 times (derived from the session's lone proofs). GPT-2 124M, c 39.2 s, projected 31.4 to
+  40.1 s.
+- **Memory and rental**: Llama 3.1 8B's session held at most 121,918 MiB of the card's 143,771 at a sample (derived);
+  2,154 s billed, 0.60 GPU-hours, against 0.50 to 0.56 projected (measured); the four files downloaded in 53 s.
+- **Tests**: `tests/m20/test_m43.py` holds `model/m43_h200.py` to the record and refuses five changed copies, each
+  for its reason (24 tests); `scripts/test-all.sh`'s first step runs the script. Llama 3.1 8B is Meta's model,
+  released under Meta's Llama 3.1 Community License Agreement; whoever runs `scripts/m30-setup.sh` is bound by it. No
+  security claim.

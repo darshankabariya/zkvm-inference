@@ -28,7 +28,10 @@
 #      M40 the session's two orders, scripts/m40-session.sh, rehearsed with stand-ins whose lines are rendered from
 #      crates/tensor-host/src/card.rs, and scripts/m40-peaks.py on made-up samples (tests/m20/test_m40.py); since
 #      M41 the card's check of the batching's step, scripts/m41-card.sh, its lines rendered from card.rs and its
-#      function run with a stand-in for the command `tensor` (tests/m20/test_m41.py).
+#      function run with a stand-in for the command `tensor` (tests/m20/test_m41.py); since M43 its run,
+#      scripts/m43-gpu.sh, its functions scripts/m43-session.sh (the download of two files from local addresses, the
+#      census and the session, with stand-ins whose lines are rendered from card.rs and memory.rs) and its bundle
+#      (tests/m20/test_m43.py).
 # What it cannot check: that nvcc builds card.cu, and that the kernels give the host's results on a card; the card's
 # check, step 4 of scripts/m20-gpu.sh on the card, does that before any time is taken. The rehearsal of step 4
 # shows that the script's steps follow one another, and nothing about a card.
@@ -81,7 +84,7 @@ python3 -I tests/stage4/test_m32_plan.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m32_h200.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m34_h200.py 2>&1 | tail -1
 
-echo "== 4. the rental's scripts, rehearsed with stand-ins, and the bundle's files (tests/m20/test_scripts.py, test_m32.py, test_m34.py, test_m36.py, test_m38.py, test_m39.py, test_m40.py, test_m41.py)"
+echo "== 4. the rental's scripts, rehearsed with stand-ins, and the bundle's files (tests/m20/test_scripts.py, test_m32.py, test_m34.py, test_m36.py, test_m38.py, test_m39.py, test_m40.py, test_m41.py, test_m43.py)"
 python3 -I tests/m20/test_scripts.py 2>&1 | tail -1
 python3 -I tests/m20/test_m32.py 2>&1 | tail -1
 python3 -I tests/m20/test_m34.py 2>&1 | tail -1
@@ -90,5 +93,6 @@ python3 -I tests/m20/test_m38.py 2>&1 | tail -1
 python3 -I tests/m20/test_m39.py 2>&1 | tail -1
 python3 -I tests/m20/test_m40.py 2>&1 | tail -1
 python3 -I tests/m20/test_m41.py 2>&1 | tail -1
+python3 -I tests/m20/test_m43.py 2>&1 | tail -1
 
 if [ "$PARTS" = rest ]; then echo "M20 LOCAL PARTS 2 TO 4 PASSED"; else echo "M20 LOCAL PASSED"; fi

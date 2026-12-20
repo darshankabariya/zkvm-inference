@@ -61,6 +61,13 @@ ASSUMED = {
     "making_s": (0.052, 0.030, 0.100),
     # How often Llama 3.1 8B's passes read a block that goes, against GPT-2 124M's (M38's makings a block).
     "makings_factor": (1.0, 0.9, 1.3),
+    # The rental (section 5): Llama 3.1 8B's two files downloaded by the machine, MB a second.
+    "download_MBps": (50.0, 20.0, 150.0),
+    # The rental: the machine's checks, the bundle sent and the script started, after SSH is ready, s (M42's took 234 s
+    # with a route test and a bundle of 1.38 GB, neither in M43's run).
+    "start_s": (60.0, 30.0, 120.0),
+    # The rental: request 0's SP1 proof verified again on the machine, s (SP1's client and key set up first).
+    "verify_s": (20.0, 10.0, 40.0),
 }
 SERVED_RATE = 11876          # tokens a GPU-second, the benchmark's serving of Llama 3.1 8B (docs/01-baseline.md), asserted
 GOAL = 4000                  # the multiple the brief names
@@ -281,8 +288,16 @@ def main(argv):
         return (sum(tensor) - REQUESTS * inputs + copy_8b(a) + sum(sp1)) / REQUESTS
     aa = low_high(after_a)
     print(f"  A under after: the requests after the first {tens_rest:.1f} s of tensor proof, not {statistics.mean(tensor):.1f}; "
-          f"c {aa[0]:.1f} s a reply ({aa[1]:.1f} to {aa[2]:.1f}) with the set-up marked, {aa[0] + b8['setup'] / REQUESTS:.1f} s "
-          f"with it divided; multiple {aa[0] / b:,.0f} ({aa[1] / b:,.0f} to {aa[2] / b:,.0f}) (projected)")
+          f"c {aa[0]:.1f} s a reply of a session of five ({aa[1]:.1f} to {aa[2]:.1f}) with the set-up marked, "
+          f"{aa[0] + b8['setup'] / REQUESTS:.1f} s with it divided; multiple {aa[0] / b:,.0f} ({aa[1] / b:,.0f} to "
+          f"{aa[2] / b:,.0f}) per request of a session of five (projected)")
+
+    def alone_a(a):  # one request proved alone with A: its tensor proof with the copy made, then its SP1 proof
+        return tens_rest + copy_8b(a) + statistics.mean(sp1)
+    al = low_high(alone_a)
+    print(f"  one request proved alone with A: {al[0]:.1f} s ({al[1]:.1f} to {al[2]:.1f}) with the set-up marked, against "
+          f"{statistics.mean(tensor) + statistics.mean(sp1):.1f} s for M42's tensor and SP1 proofs (derived); multiple "
+          f"{al[0] / b:,.0f} ({al[1] / b:,.0f} to {al[2] / b:,.0f}) of one request proved alone (projected)")
     print(f"  the census by form: a session holds R's copy and side table between two requests, {cs['all']['between'] / 1e9:.2f} GB, "
           f"and from its second request on from the start of the witness; at every setting counted its peak is the "
           f"request's (peak_moves={','.join(sorted(set([v['moves'] for v in cs.values()] + [w['peak_moves'] for w in held])))}; "
@@ -359,13 +374,16 @@ def main(argv):
         return lo if which == 0 else hi
     lo8 = low_high(lambda a: b8_c(a, 0))
     hi8 = low_high(lambda a: b8_c(a, 1))
-    print(f"Llama 3.1 8B, A and B at {best_own} blocks held: c {lo8[0]:.1f} to {hi8[0]:.1f} s a reply with the set-up marked "
-          f"({lo8[1]:.1f} to {hi8[2]:.1f} over the assumptions), {lo8[0] + b8['setup'] / REQUESTS:.1f} to "
-          f"{hi8[0] + b8['setup'] / REQUESTS:.1f} s with it divided; multiples {lo8[0] / b:,.0f} to {hi8[0] / b:,.0f} "
-          f"({lo8[1] / b:,.0f} to {hi8[2] / b:,.0f}) (projected); under {GOAL:,} times needs {GOAL * b:.1f} s")
+    print(f"Llama 3.1 8B, A and B at {best_own} blocks held: c {lo8[0]:.1f} to {hi8[0]:.1f} s a reply of a session of five "
+          f"with the set-up marked ({lo8[1]:.1f} to {hi8[2]:.1f} over the assumptions), {lo8[0] + b8['setup'] / REQUESTS:.1f} "
+          f"to {hi8[0] + b8['setup'] / REQUESTS:.1f} s with it divided; multiples {lo8[0] / b:,.0f} to {hi8[0] / b:,.0f} "
+          f"({lo8[1] / b:,.0f} to {hi8[2] / b:,.0f}) per request of a session of five (projected); under {GOAL:,} times "
+          f"needs {GOAL * b:.1f} s")
+    print("  B overlaps two requests' proofs: a request's SP1 proof still starts after its own tensor proof, so one request "
+          "proved alone gains nothing from B; its figures are of a session of requests, not of one request proved alone")
     t2, s2 = statistics.mean(g2["tensor"]) - statistics.mean(g2["inputs"]), statistics.mean(g2["sp1"])
     lo2, hi2 = overlap(statistics.mean(g2["tensor"]), t2, s2, u2t / 100, u2s / 100, s2)
-    print(f"GPT-2 124M, A and B, every block held: c {lo2:.1f} to {hi2:.1f} s a reply with the set-up marked, "
+    print(f"GPT-2 124M, A and B, every block held: c {lo2:.1f} to {hi2:.1f} s a reply of a session of five with the set-up marked, "
           f"{lo2 + g2['setup'] / REQUESTS:.1f} to {hi2 + g2['setup'] / REQUESTS:.1f} s with it divided, against M42's "
           f"{(g2['seconds'] - g2['setup']) / REQUESTS:.1f} and {g2['seconds'] / REQUESTS:.1f} s under beside (projected; measured)")
 
@@ -396,6 +414,63 @@ def main(argv):
           f"{REQUESTS * p_big:.0f} s for five, {(REQUESTS * p_big - one) / REQUESTS:.1f} s a reply less (projected, rough); "
           f"it would be another guest program and key, and STANDARD.md reads it as a batch (research/runs/M43-h200.md, "
           f"section 3)")
+
+    # ------------------------------------------------------------------------------------------- the rental
+    print("\n== 5. The run on one H200 (scripts/m43-gpu.sh): GPT-2 124M's session and Llama 3.1 8B's, with A and B; "
+          "Llama 3.1 8B's with A alone only where that one fails by itself (projected)")
+    held = section(text, "## Milestone M42's rental this plan reads")
+    rent = {k: int(v) for l in held if l.startswith("RENTAL ") for k, v in words(l).items() if v.isdigit()}
+    files = {words(l).get("model"): {k: int(v) for k, v in words(l).items() if k != "model"}
+             for l in held if l.startswith("FILES ")}
+    need = ("create_to_ssh_s", "setup_s", "build_s", "program_and_trees_s", "copy_and_delete_s")
+    if any(k not in rent for k in need) or sorted(files, key=str) != ["gpt2", "llama3-8b"] \
+            or any(set(f) != {"weights_bytes", "r_tree_bytes"} for f in files.values()):
+        refuse(RECORD, "the section of M42's rental lacks a line RENTAL or FILES")
+    bytes2, bytes8 = sum(files["gpt2"].values()), sum(files["llama3-8b"].values())
+    # The downloads run beside the build and the checks after it, GPT-2 124M's files first; Llama 3.1 8B's go on beside
+    # GPT-2 124M's session too. What they take beyond that the run waits for.
+    hidden = rent["build_s"] + rent["program_and_trees_s"]
+
+    def gpt2_s(a, c2):
+        return g2["setup"] + REQUESTS * c2 + a["verify_s"]
+
+    def parts(a, c, c2):
+        rate = a["download_MBps"] * 1e6
+        wait2 = max(0.0, bytes2 / rate - hidden)
+        wait8 = max(0.0, (bytes2 + bytes8) / rate - hidden - wait2 - gpt2_s(a, c2))
+        return [("the machine made and ready for SSH (M42's)", rent["create_to_ssh_s"]),
+                ("checks, the bundle, the start", a["start_s"]),
+                ("Rust, protoc, SP1's GPU server (M42's)", rent["setup_s"]),
+                ("the build (M42's)", rent["build_s"]),
+                ("the program and SP1's permutation on the card (M42's)", rent["program_and_trees_s"]),
+                ("waiting for GPT-2 124M's two files", wait2),
+                ("GPT-2 124M's session's set-up (M42's)", g2["setup"]),
+                ("its five replies at c", REQUESTS * c2),
+                ("its request 0's SP1 proof verified again", a["verify_s"]),
+                ("waiting for Llama 3.1 8B's two files", wait8),
+                ("Llama 3.1 8B's session's set-up (M42's)", b8["setup"]),
+                ("its five replies at c", REQUESTS * c),
+                ("its request 0's SP1 proof verified again", a["verify_s"]),
+                ("results copied, the machine deleted (M42's)", rent["copy_and_delete_s"])]
+
+    def gpu_h(a, which):
+        return sum(s for _, s in parts(a, b8_c(a, which), lo2 if which == 0 else hi2)) / 3600
+    taken = {k: ASSUMED[k][0] for k in ASSUMED}
+    fast = parts(taken, lo8[0], lo2)
+    print(f"the four files, {bytes2 + bytes8:,} bytes (GPT-2 124M's {bytes2:,}, first), downloaded beside the build and "
+          f"GPT-2 124M's session: hidden at {(bytes2 + bytes8) / (hidden + gpt2_s(taken, lo2)) / 1e6:.1f} MB/s or more "
+          f"(derived); ASSUMED download_MBps {ASSUMED['download_MBps']}")
+    print("  at the fast end, the assumptions as taken: " + "; ".join(f"{n} {s:.0f} s" for n, s in fast))
+    g_lo, g_hi = low_high(lambda a: gpu_h(a, 0)), low_high(lambda a: gpu_h(a, 1))
+    print(f"  billed: {sum(s for _, s in fast) / 60:.1f} to {g_hi[0] * 60:.1f} min, {g_lo[0]:.2f} to {g_hi[0]:.2f} GPU-hours "
+          f"({g_lo[1]:.2f} to {g_hi[2]:.2f} over the assumptions) (projected); the watchdog deletes the machine at 1.5")
+    fb = b8["setup"] + REQUESTS * aa[0]
+    print(f"  where Llama 3.1 8B's session with A and B fails by itself (the card's memory, say), its session with A alone "
+          f"follows, every block held, SP1 after the tensor proofs: {fb / 60:.1f} min more (its set-up, M42's, and five "
+          f"replies at A's c); billed at most {sum(s for _, s in fast) / 60 + fb / 60:.1f} to {g_hi[0] * 60 + fb / 60:.1f} "
+          f"min, {g_lo[0] + fb / 3600:.2f} to {g_hi[0] + fb / 3600:.2f} GPU-hours (projected)")
+    print(f"RUN8B setting={best_own} blocks_going={go} sp1_server_bytes={sp1_mib * MIB} own_bytes={own_extra} "
+          f"line_bytes={LINE}")
 
 
 if __name__ == "__main__":
