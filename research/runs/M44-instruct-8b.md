@@ -5,7 +5,7 @@
 of the statement; they ran on no card and made no proof. Section 8 holds the rehearsal of the benchmark's adapter for
 this project on one rented H200, the same day: a session of five requests of the Instruct model, proved and verified.
 Section 5 holds the benchmark's top-token fidelity check of fifteen replies, five of them the rehearsal's proved
-replies, scored by the benchmark's own reference image on the rehearsal's machine.
+replies, scored by the benchmark's own reference image on a second rented H200.
 
 Llama 3.1 8B Instruct and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.1 Community License Agreement
 (Llama 3.2 1B, used below as a control, under Meta's Llama 3.2 Community License Agreement); whoever runs
@@ -83,8 +83,8 @@ RESULT model_witness_alone T=32 threads=14 seconds=51.194 peak_rss_MB=9625.5
 
 ## 5. The benchmark's top-token fidelity check
 
-Run on 21 Dec 2026 on the rented machine of the adapter's rehearsal (section 8), as the maintainer chose: on the
-laptop, the 15 greedy replies had not finished, with its 24 GB shared with other programs.
+Run on 21 Dec 2026 on a second rented machine with one H200, after the adapter's rehearsal (section 8), as the
+maintainer chose: on the laptop, the 15 greedy replies had not finished, with its 24 GB shared with other programs.
 
 - **The replies.** One greedy reply of 512 tokens to each of the rung's 15 session prompts (made by the benchmark's own
   generator, digest `sha256:8641efd8...f61a` as the benchmark's). The first five are the claimed replies of the
@@ -93,7 +93,7 @@ laptop, the 15 greedy replies had not finished, with its 24 GB shared with other
   the first prompt's reply again, and it is the first proof's claimed reply, all 512 tokens (measured).
 - **The reference's top tokens.** The benchmark's own reference image (`ref-fidelity`,
   `sha256:88d07753f23d8b4ef9c9cf68dfc583ce259df48ca07e711d9948e1bbdc67237b`, the digest the benchmark pins) gave the
-  reference's top token at each of the 7,680 positions, on the rehearsal's machine, from the pinned 16-bit model
+  reference's top token at each of the 7,680 positions, on that second machine, from the pinned 16-bit model
   downloaded there without a token.
 - **The counts.** Each reply's matches and positions, at fresh positions and at all, counted by the benchmark's own
   code at its commit cited above (lines `source=run`, measured); the controls' from the benchmark's stored scores of its
