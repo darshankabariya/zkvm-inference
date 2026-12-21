@@ -78,6 +78,8 @@ B_NEWEST = os.path.join(RUNS, "M34-h200.md")
 B_FIRST = os.path.join(RUNS, "M21-card.md")
 M32_RECORD = os.path.join(RUNS, "M32-h200.md")    # build B's three models on one H200 (model/m32_h200.py)
 M35_RECORD = os.path.join(RUNS, "M35-h200.md")    # GPT-2 124M's session of five on one H200 (model/m35_h200.py)
+M43_RECORD = os.path.join(RUNS, "M43-h200.md")    # Llama 3.1 8B's session of five on one H200 (model/m43_h200.py)
+M44_RECORD = os.path.join(RUNS, "M44-instruct-8b.md")  # Llama 3.1 8B Instruct (model/m44_instruct.py)
 
 RE_PROOF_FILE = re.compile(r"^proof file: (\d+) bytes, sha256 ([0-9a-f]{64})")
 # The documents that give the stages' figures since 14 Dec 2026, which README.md's table of the stages gave until then
@@ -438,6 +440,7 @@ def lines():
     out += build_b_lines()
     out += m32_lines()
     out += m35_lines()
+    out += m43_lines()
     out.append(("== the integer models beside their float models, and what the second model touched", [], []))
     for model, agree, positions, where in fidelity():
         out.append((f"  {model}: the float model's top token at {agree:,d} of {positions:,d} positions of the 20 "
@@ -741,6 +744,58 @@ def m35_lines():
               f"{s['b']:.6f}", "[M35](research/runs/M35-h200.md)"], ["README.md"])]
 
 
+def m43_lines():
+    """Milestone M43: Llama 3.1 8B, a session of five requests on one H200 (research/runs/M43-h200.md,
+    model/m43_h200.py, which refuses a record whose figures do not hold together): a reply with the session's set-up
+    marked apart, and its multiple over the benchmark's serving time; the base model's fidelity of milestone M31; and of
+    Llama 3.1 8B Instruct, milestone M44's top-token figure (model/m44_instruct.py) and the time a reply of the adapter's
+    rehearsal (research/runs/M44-instruct-8b.md, section 8), as README.md states them since 21 Dec 2026."""
+    if not os.path.exists(M43_RECORD):
+        return []
+    import io
+    from contextlib import redirect_stdout
+    m43 = load("m43_h200")
+    m43.PATH = M43_RECORD
+    with open(M43_RECORD, encoding="utf-8") as f:
+        text = f.read()
+    with redirect_stdout(io.StringIO()):
+        ses = m43.session(m43.section(text, m43.L8), "Llama 3.1 8B", "21")
+    b = 512 / m43.plan.SERVED_RATE
+    c = ses["marked"] / m43.REQUESTS
+    seconds, bench = f"{c:.1f} s", f"{c / b:,.0f}x"
+    with open(os.path.join(RUNS, "M31-llama3-8b.md"), encoding="utf-8") as f:
+        found = [m for m in map(RE_FIDELITY.match, f) if m]
+    if not found:
+        sys.exit("M31-llama3-8b.md: no line FIDELITY")
+    agree, positions = int(found[0].group(1)), int(found[0].group(2))
+    fid = f"{100 * agree / positions:.2f} %"
+    out = [("== build B's session of five requests of Llama 3.1 8B on one H200 (research/runs/M43-h200.md, "
+            "model/m43_h200.py)", [], []),
+           (f"  a reply of the session with its set-up marked: the session {ses['seconds']:.3f} s less the set-up "
+            f"{ses['setup']:.3f} s, over five, {c:.3f} s (derived); over the benchmark's serving time for an H200, "
+            f"{b:.6f} GPU-seconds (asserted), {c / b:,.0f} times; the base model's top-token agreement {agree:,d} of "
+            f"{positions:,d} positions, {fid} (counts measured, research/runs/M31-llama3-8b.md)", [], []),
+           (f"    as README.md states it: {seconds} a reply, in a session of five, cost vs serving {bench}, fidelity {fid}",
+            [f"**{seconds}** a reply, in a session of five", f"**{bench}**", fid, f"{b:.6f}",
+             "[M43](research/runs/M43-h200.md)"], ["README.md"])]
+    if not os.path.exists(M44_RECORD):
+        return out
+    m44 = load("m44_instruct")
+    found44, _ = m44.scores_of(M44_RECORD)
+    row = found44.get(("run", m44.ROW))
+    with open(M44_RECORD, encoding="utf-8") as f:
+        rehearsal = re.search(r"less the replies' writing, over\s+five: ([0-9.]+) s, ([0-9,]+) times serving", f.read())
+    if row is None or rehearsal is None:
+        return out
+    pct = f"{m44.percent(row):.2f} %"
+    out.append((f"  Llama 3.1 8B Instruct (research/runs/M44-instruct-8b.md): the top token of the benchmark's reference at "
+                f"{pct} of the fresh positions of its fifteen replies (derived, model/m44_instruct.py); the adapter's "
+                f"rehearsal, {rehearsal.group(1)} s a reply, {rehearsal.group(2)} times serving (derived by the "
+                f"benchmark's formulas, section 8)",
+                [pct, f"{rehearsal.group(1)} s a reply", f"{rehearsal.group(2)}x"], ["README.md"]))
+    return out
+
+
 def use_of(use, prefix):
     """The mean utilization of the one part of the samples whose title begins with `prefix`."""
     got = [v for k, v in use.items() if k.startswith(prefix + ":")]
@@ -771,6 +826,8 @@ def main():
           "M9-exit-test.md, M10-exit-test.md, serving-time.md, M21-card.md, M34-h200.md" +
           (", M32-h200.md" if os.path.exists(M32_RECORD) else "") +
           (", M35-h200.md" if os.path.exists(M35_RECORD) else "") +
+          (", M43-h200.md, M31-llama3-8b.md" if os.path.exists(M43_RECORD) else "") +
+          (", M44-instruct-8b.md" if os.path.exists(M44_RECORD) else "") +
           (", M11-exit-test.md" if os.path.exists(M11_RECORD) else "") +
           (", M12-exit-test.md" if os.path.exists(M12_RECORD) else "") +
           (", M12-full-requests.md" if os.path.exists(M12_LATER) else ""))

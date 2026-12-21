@@ -44,9 +44,10 @@ A refused tamper case shows that this change was refused, and nothing about chan
 | GPT-2 124M (OpenAI) | 512 + 512 | **74.1 s** a reply, in a session of five | NVIDIA H200 | 1.28 MB | 0.03 s, the verify call alone | **5,364x**; 5,581x over serving on the same machine, in 32-bit floats | 98.13 % | [M35](research/runs/M35-h200.md) |
 | Gemma 3 270M (Google) | 512 + 512 | **121.1 s** | NVIDIA H200 | 1.28 MB | 0.04 s, the verify call alone | **6,195x** over serving on the same machine, in bfloat16 | 95.85 % | [M32](research/runs/M32-h200.md) |
 | Llama 3.2 1B (Meta) | 512 + 512 | **204.3 s** | NVIDIA H200 | 1.28 MB | 0.03 s, the verify call alone | **12,665x** over serving on the same machine, in bfloat16 | 96.88 % | [M32](research/runs/M32-h200.md) |
+| Llama 3.1 8B (Meta) | 512 + 512 | **250.0 s** a reply, in a session of five | NVIDIA H200 | 1.28 MB | to be measured | **5,798x** over the benchmark's serving time | 98.02 % | [M43](research/runs/M43-h200.md) |
 
-Times and sizes are measured, one session or one proof each; GPT-2 124M's time a reply, cost vs serving and fidelity
-are derived.
+Times and sizes are measured, one session or one proof each; GPT-2 124M's and Llama 3.1 8B's time a reply, cost vs
+serving and fidelity are derived.
 
 - **Cost vs serving** is the multiple of the [inference-proofs benchmark](https://inferenceproofs.ai/checks): GPU time
   to prove one reply over GPU time to serve it. GPT-2 124M's is a reply of a session of five requests, proved one after
@@ -56,7 +57,9 @@ are derived.
   or the loading. GPT-2 124M's divides by the benchmark's serving time for an H200, 0.013806 GPU-seconds a reply, of
   its run of 9 Dec 2026 in 32-bit floats (asserted: not reproduced here); beside it, serving measured on the same
   machine the benchmark's way, 0.013269 GPU-seconds, whose top rung of concurrency, 2,048 requests at once, did not run
-  (vLLM's server takes at most 1,024 prompts a request).
+  (vLLM's server takes at most 1,024 prompts a request). Llama 3.1 8B's is a reply of a session of five requests on
+  one H200 (milestone M43), the session less its set-up over five, over the benchmark's serving time for an H200,
+  0.043112 GPU-seconds a reply (asserted); with the set-up divided in, 5,885x (derived, `model/m43_h200.py`).
   Gemma 3 270M's and Llama 3.2 1B's divide by serving measured on the machine of their proofs, another H200, in
   bfloat16: 0.019542 and 0.016132 GPU-seconds.
 - **Serving was not tuned.** The GPU was 65.5 % in use on average over GPT-2 124M's ladder of milestone M34, and
@@ -66,13 +69,21 @@ are derived.
   reply, once a session, and in neither of the other two.
 - **Which program.** GPT-2 124M's proofs (13 and 15 Dec 2026) are of the guest program that `main` recorded from 13
   to 18 Dec 2026: they verify at the tag `v0.2.0`. Since milestone M37 ([record](research/runs/M37-general.md))
-  `main` records another, which lays the request's columns out block by block; no card has proved it yet. Gemma 3
+  `main` records another, which lays the request's columns out block by block. Llama 3.1 8B's proofs (milestone M43,
+  20 Dec 2026) and Llama 3.1 8B Instruct's (the rehearsal of milestone M44) are of it: they verify at the tag `v0.3.0`. Gemma 3
   270M's and Llama 3.2 1B's (12 Dec 2026) are of the program before the tag's, which drew its challenges another
   way: they verify at commit `61a87bc`.
 - **Fidelity** is this repository's measure, not the benchmark's: how often the integer model picks the float model's
   top token, over the positions of 20 short prompts. On the benchmark's own fidelity check, as this repository reads
   it, GPT-2 124M's integer replies pass and are rated "Mostly met", not the top rating
   ([record](research/runs/fidelity-gate.md)).
+- **Llama 3.1 8B Instruct**, the model of the inference-proofs benchmark's 8B rung, is Llama 3.1 8B's statement with
+  other weights (milestone M44, [record](research/runs/M44-instruct-8b.md)). In the rehearsal of the benchmark's adapter
+  on one rented H200, a session of five requests of it was proved and verified: 259.5 s a reply with the session's
+  set-up held in, 6,020x (derived by the benchmark's formulas; one session, on a machine with fewer CPUs than the
+  benchmark's). On the benchmark's own top-token check, its fifteen replies to the benchmark's prompts have the
+  reference's top token at 97.32 % of their fresh positions, rated "Mostly met" as this repository reads the standard
+  (derived). The benchmark's own runs decide the figures it states.
 - **One run each.** Each figure is of one proof on one rented machine, so no spread is known, and the rows are not a
   comparison of the models.
 
@@ -156,9 +167,10 @@ record, please open an issue with the file, the number and what you got instead:
 - **Gemma 3 270M** is Google's model, released under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms)
   and the [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy).
   `scripts/m10-setup.sh` downloads it, and whoever runs that script is bound by those terms.
-- **Llama 3.2 1B** and **Llama 3.1 8B** are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community
-  License Agreements, each with Meta's acceptable use policy. `scripts/m30-setup.sh` downloads them from Meta's
-  repositories, and whoever runs that script is bound by those terms.
+- **Llama 3.2 1B**, **Llama 3.1 8B** and **Llama 3.1 8B Instruct** are Meta's models, released under Meta's Llama 3.2
+  and Llama 3.1 Community License Agreements, each with Meta's acceptable use policy. `scripts/m30-setup.sh` downloads
+  the first two from Meta's repositories and the Instruct model from the copy that the inference-proofs benchmark pins,
+  each of its files held to the benchmark's size and SHA-256, and whoever runs that script is bound by those terms.
 
 No weights, tokenizer or integer weights file of any of these models is in this repository. Naming a model here says
 which model a proof is about, and suggests no endorsement by its maker.

@@ -3,8 +3,20 @@
 What each release holds. Every figure is from a record of this repository, with its grade; `RESULTS.md` has them
 all, milestone by milestone.
 
-## Not released
+## v0.3.0, 21 Dec 2026 (Llama 3.1 8B, 16 to 21 Dec 2026)
 
+- **The benchmark's fidelity check of Llama 3.1 8B Instruct, and the adapter's rehearsal** (milestone M44, sections 5
+  and 8, 21 Dec 2026; `research/runs/M44-instruct-8b.md`). The rehearsal of the inference-proofs benchmark's adapter on
+  one rented H200 proved a session of five requests of the Instruct model and verified each proof through the adapter:
+  259.5 s a reply with the session's set-up held in, 6,020 times the benchmark's serving time (derived by the
+  benchmark's formulas; one session, on a machine with 16 CPUs); `R` took 643.1 s there (measured). The benchmark's own
+  reference image gave the top tokens of fifteen replies, the session's five and ten written on the laptop with the
+  same file: 97.323 % of fresh positions, above the bar (Q3_K_S, 74.187 %) and the threshold T_upper (92.730 %), not
+  above T_green (99.186 %): "Mostly met" as this repository reads the standard's section 8.4 (derived,
+  `model/m44_instruct.py`, whose row's lines `SCORE` are now `source=run`). README's table gains Llama 3.1 8B's row,
+  milestone M43's (250.0 s a reply, 5,798x), and `model/public.py` checks it. The benchmark's own runs decide the
+  figures it states. Llama 3.1 8B Instruct is Meta's model, released under Meta's Llama 3.1 Community License
+  Agreement; whoever runs `scripts/m30-setup.sh` is bound by it.
 - **Llama 3.1 8B Instruct, the model of the inference-proofs benchmark's 8B rung** (milestone M44, 21 Dec 2026;
   `research/runs/M44-instruct-8b.md`). `scripts/m30-setup.sh 8b-instruct` downloads, without a token, the copy that
   the benchmark pins (`unsloth/Llama-3.1-8B-Instruct` at `4699cc75`), holds each of its ten files to the size and

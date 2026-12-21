@@ -2,9 +2,10 @@
 
 **State, 21 Dec 2026.** Sections 1 to 4 and 6 hold what was run on the laptop (Apple M4 Pro, 14 cores, 24 GB) on
 21 Dec 2026: the download of the copy that the benchmark pins, its conversion, `R`, a request's witness and the census
-of the statement. Section 5 says why the benchmark's top-token fidelity check is not here: it moved to the rented
-machine of the adapter's rehearsal, where the benchmark's own reference image runs it. Nothing here was run on a card,
-and no proof was made.
+of the statement; they ran on no card and made no proof. Section 8 holds the rehearsal of the benchmark's adapter for
+this project on one rented H200, the same day: a session of five requests of the Instruct model, proved and verified.
+Section 5 holds the benchmark's top-token fidelity check of fifteen replies, five of them the rehearsal's proved
+replies, scored by the benchmark's own reference image on the rehearsal's machine.
 
 Llama 3.1 8B Instruct and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.1 Community License Agreement
 (Llama 3.2 1B, used below as a control, under Meta's Llama 3.2 Community License Agreement); whoever runs
@@ -20,9 +21,11 @@ its basis is heuristic, and no written argument yet covers its protocol as compo
 
 Every number below is graded:
 - **measured**: the lines of the commands run on the laptop, copied from their output; the lines of milestone M32's
-  run (`M32-h200.md`) that `model/m44_instruct.py` reads beside them;
+  run (`M32-h200.md`) that `model/m44_instruct.py` reads beside them; the rehearsal's times, sizes and outcomes
+  (section 8) and the counts of section 5;
 - **derived**: the census's lines (a program's count from the description, not a measurement of a machine); every
-  figure of `model/m44_instruct.py` and `model/m44_bound.py`;
+  figure of `model/m44_instruct.py` and `model/m44_bound.py`; the benchmark's figures of the rehearsal's session, by
+  its harness's formulas (section 8);
 - **projected**: the time of `R` on the benchmark's machine;
 - **asserted**: the benchmark's pins (its workload file), Hugging Face's listing.
 
@@ -80,13 +83,180 @@ RESULT model_witness_alone T=32 threads=14 seconds=51.194 peak_rss_MB=9625.5
 
 ## 5. The benchmark's top-token fidelity check
 
-Not run here. On the laptop, the 15 greedy replies of 512 tokens to the rung's session prompts (made by the
-benchmark's own generator, digest `sha256:8641efd8...f61a` as the benchmark's) did not finish: with 24 GB shared with
-other programs, the 8 GB weights file was read again from the disk for each token. The maintainer chose to run the
-check on the rented machine of the adapter's rehearsal, where the benchmark's own reference image (llama.cpp at its
-pinned commit, built for CUDA) gives the reference's top tokens as the benchmark's run does. `model/m44_instruct.py`
-derives the figures of the benchmark's STANDARD.md, sections 7.3, 7.4 and 8.4, from lines `SCORE` that this section
-will hold then; with none, it derives none.
+Run on 21 Dec 2026 on the rented machine of the adapter's rehearsal (section 8), as the maintainer chose: on the
+laptop, the 15 greedy replies had not finished, with its 24 GB shared with other programs.
+
+- **The replies.** One greedy reply of 512 tokens to each of the rung's 15 session prompts (made by the benchmark's own
+  generator, digest `sha256:8641efd8...f61a` as the benchmark's). The first five are the claimed replies of the
+  rehearsal's five proofs. The other ten were written on the laptop by `tensor model-request` with the same integer
+  weights file, one at a time (each process holds the whole 8 GB file): 318 to 319 s each (measured). The laptop wrote
+  the first prompt's reply again, and it is the first proof's claimed reply, all 512 tokens (measured).
+- **The reference's top tokens.** The benchmark's own reference image (`ref-fidelity`,
+  `sha256:88d07753f23d8b4ef9c9cf68dfc583ce259df48ca07e711d9948e1bbdc67237b`, the digest the benchmark pins) gave the
+  reference's top token at each of the 7,680 positions, on the rehearsal's machine, from the pinned 16-bit model
+  downloaded there without a token.
+- **The counts.** Each reply's matches and positions, at fresh positions and at all, counted by the benchmark's own
+  code at its commit cited above (lines `source=run`, measured); the controls' from the benchmark's stored scores of its
+  own run (lines `source=benchmark`, asserted).
+
+```
+SCORE source=benchmark set=reference prompt=0 fresh_matches=219 fresh=219 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=1 fresh_matches=345 fresh=345 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=2 fresh_matches=426 fresh=426 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=3 fresh_matches=140 fresh=140 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=4 fresh_matches=500 fresh=500 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=5 fresh_matches=509 fresh=509 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=6 fresh_matches=496 fresh=496 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=7 fresh_matches=509 fresh=509 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=8 fresh_matches=91 fresh=91 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=9 fresh_matches=505 fresh=505 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=10 fresh_matches=485 fresh=485 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=11 fresh_matches=410 fresh=410 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=12 fresh_matches=467 fresh=467 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=13 fresh_matches=491 fresh=491 matches=512 positions=512
+SCORE source=benchmark set=reference prompt=14 fresh_matches=506 fresh=506 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=0 fresh_matches=219 fresh=219 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=1 fresh_matches=345 fresh=345 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=2 fresh_matches=426 fresh=426 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=3 fresh_matches=140 fresh=140 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=4 fresh_matches=500 fresh=500 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=5 fresh_matches=509 fresh=509 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=6 fresh_matches=496 fresh=496 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=7 fresh_matches=509 fresh=509 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=8 fresh_matches=91 fresh=91 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=9 fresh_matches=505 fresh=505 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=10 fresh_matches=485 fresh=485 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=11 fresh_matches=410 fresh=410 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=12 fresh_matches=467 fresh=467 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=13 fresh_matches=491 fresh=491 matches=512 positions=512
+SCORE source=benchmark set=reference-2 prompt=14 fresh_matches=506 fresh=506 matches=512 positions=512
+SCORE source=benchmark set=q8_0 prompt=0 fresh_matches=275 fresh=278 matches=507 positions=512
+SCORE source=benchmark set=q8_0 prompt=1 fresh_matches=275 fresh=279 matches=508 positions=512
+SCORE source=benchmark set=q8_0 prompt=2 fresh_matches=470 fresh=477 matches=505 positions=512
+SCORE source=benchmark set=q8_0 prompt=3 fresh_matches=140 fresh=140 matches=512 positions=512
+SCORE source=benchmark set=q8_0 prompt=4 fresh_matches=459 fresh=468 matches=503 positions=512
+SCORE source=benchmark set=q8_0 prompt=5 fresh_matches=509 fresh=509 matches=512 positions=512
+SCORE source=benchmark set=q8_0 prompt=6 fresh_matches=430 fresh=437 matches=505 positions=512
+SCORE source=benchmark set=q8_0 prompt=7 fresh_matches=479 fresh=499 matches=492 positions=512
+SCORE source=benchmark set=q8_0 prompt=8 fresh_matches=91 fresh=92 matches=511 positions=512
+SCORE source=benchmark set=q8_0 prompt=9 fresh_matches=498 fresh=511 matches=499 positions=512
+SCORE source=benchmark set=q8_0 prompt=10 fresh_matches=480 fresh=489 matches=503 positions=512
+SCORE source=benchmark set=q8_0 prompt=11 fresh_matches=338 fresh=350 matches=498 positions=512
+SCORE source=benchmark set=q8_0 prompt=12 fresh_matches=363 fresh=366 matches=509 positions=512
+SCORE source=benchmark set=q8_0 prompt=13 fresh_matches=281 fresh=285 matches=507 positions=512
+SCORE source=benchmark set=q8_0 prompt=14 fresh_matches=497 fresh=506 matches=503 positions=512
+SCORE source=benchmark set=q4_k_m prompt=0 fresh_matches=90 fresh=106 matches=494 positions=512
+SCORE source=benchmark set=q4_k_m prompt=1 fresh_matches=217 fresh=253 matches=475 positions=512
+SCORE source=benchmark set=q4_k_m prompt=2 fresh_matches=458 fresh=498 matches=472 positions=512
+SCORE source=benchmark set=q4_k_m prompt=3 fresh_matches=146 fresh=187 matches=470 positions=512
+SCORE source=benchmark set=q4_k_m prompt=4 fresh_matches=376 fresh=456 matches=430 positions=512
+SCORE source=benchmark set=q4_k_m prompt=5 fresh_matches=413 fresh=510 matches=415 positions=512
+SCORE source=benchmark set=q4_k_m prompt=6 fresh_matches=432 fresh=459 matches=484 positions=512
+SCORE source=benchmark set=q4_k_m prompt=7 fresh_matches=421 fresh=505 matches=428 positions=512
+SCORE source=benchmark set=q4_k_m prompt=8 fresh_matches=388 fresh=430 matches=467 positions=512
+SCORE source=benchmark set=q4_k_m prompt=9 fresh_matches=390 fresh=488 matches=410 positions=512
+SCORE source=benchmark set=q4_k_m prompt=10 fresh_matches=439 fresh=500 matches=449 positions=512
+SCORE source=benchmark set=q4_k_m prompt=11 fresh_matches=252 fresh=270 matches=491 positions=512
+SCORE source=benchmark set=q4_k_m prompt=12 fresh_matches=110 fresh=119 matches=501 positions=512
+SCORE source=benchmark set=q4_k_m prompt=13 fresh_matches=444 fresh=490 matches=465 positions=512
+SCORE source=benchmark set=q4_k_m prompt=14 fresh_matches=439 fresh=486 matches=464 positions=512
+SCORE source=benchmark set=q3_k_s prompt=0 fresh_matches=54 fresh=78 matches=486 positions=512
+SCORE source=benchmark set=q3_k_s prompt=1 fresh_matches=73 fresh=123 matches=459 positions=512
+SCORE source=benchmark set=q3_k_s prompt=2 fresh_matches=132 fresh=169 matches=475 positions=512
+SCORE source=benchmark set=q3_k_s prompt=3 fresh_matches=98 fresh=113 matches=492 positions=512
+SCORE source=benchmark set=q3_k_s prompt=4 fresh_matches=175 fresh=223 matches=460 positions=512
+SCORE source=benchmark set=q3_k_s prompt=5 fresh_matches=339 fresh=497 matches=354 positions=512
+SCORE source=benchmark set=q3_k_s prompt=6 fresh_matches=266 fresh=320 matches=452 positions=512
+SCORE source=benchmark set=q3_k_s prompt=7 fresh_matches=351 fresh=485 matches=374 positions=512
+SCORE source=benchmark set=q3_k_s prompt=8 fresh_matches=117 fresh=144 matches=483 positions=512
+SCORE source=benchmark set=q3_k_s prompt=9 fresh_matches=218 fresh=319 matches=400 positions=512
+SCORE source=benchmark set=q3_k_s prompt=10 fresh_matches=328 fresh=441 matches=396 positions=512
+SCORE source=benchmark set=q3_k_s prompt=11 fresh_matches=186 fresh=239 matches=456 positions=512
+SCORE source=benchmark set=q3_k_s prompt=12 fresh_matches=94 fresh=115 matches=486 positions=512
+SCORE source=benchmark set=q3_k_s prompt=13 fresh_matches=125 fresh=172 matches=462 positions=512
+SCORE source=benchmark set=q3_k_s prompt=14 fresh_matches=364 fresh=498 matches=378 positions=512
+SCORE source=benchmark set=q2_k prompt=0 fresh_matches=20 fresh=41 matches=490 positions=512
+SCORE source=benchmark set=q2_k prompt=1 fresh_matches=67 fresh=112 matches=465 positions=512
+SCORE source=benchmark set=q2_k prompt=2 fresh_matches=66 fresh=101 matches=473 positions=512
+SCORE source=benchmark set=q2_k prompt=3 fresh_matches=21 fresh=37 matches=496 positions=512
+SCORE source=benchmark set=q2_k prompt=4 fresh_matches=39 fresh=50 matches=496 positions=512
+SCORE source=benchmark set=q2_k prompt=5 fresh_matches=107 fresh=216 matches=401 positions=512
+SCORE source=benchmark set=q2_k prompt=6 fresh_matches=96 fresh=137 matches=465 positions=512
+SCORE source=benchmark set=q2_k prompt=7 fresh_matches=129 fresh=211 matches=427 positions=512
+SCORE source=benchmark set=q2_k prompt=8 fresh_matches=78 fresh=135 matches=449 positions=512
+SCORE source=benchmark set=q2_k prompt=9 fresh_matches=63 fresh=108 matches=462 positions=512
+SCORE source=benchmark set=q2_k prompt=10 fresh_matches=78 fresh=123 matches=464 positions=512
+SCORE source=benchmark set=q2_k prompt=11 fresh_matches=33 fresh=58 matches=482 positions=512
+SCORE source=benchmark set=q2_k prompt=12 fresh_matches=70 fresh=99 matches=478 positions=512
+SCORE source=benchmark set=q2_k prompt=13 fresh_matches=23 fresh=39 matches=496 positions=512
+SCORE source=benchmark set=q2_k prompt=14 fresh_matches=50 fresh=92 matches=465 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=0 fresh_matches=13 fresh=40 matches=485 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=1 fresh_matches=52 fresh=77 matches=487 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=2 fresh_matches=35 fresh=83 matches=453 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=3 fresh_matches=7 fresh=24 matches=491 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=4 fresh_matches=11 fresh=39 matches=484 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=5 fresh_matches=11 fresh=35 matches=486 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=6 fresh_matches=22 fresh=58 matches=474 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=7 fresh_matches=7 fresh=49 matches=470 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=8 fresh_matches=13 fresh=40 matches=476 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=9 fresh_matches=19 fresh=50 matches=476 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=10 fresh_matches=15 fresh=48 matches=479 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=11 fresh_matches=9 fresh=27 matches=494 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=12 fresh_matches=43 fresh=108 matches=438 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=13 fresh_matches=16 fresh=39 matches=485 positions=512
+SCORE source=benchmark set=drop-every-4th-block prompt=14 fresh_matches=13 fresh=55 matches=470 positions=512
+SCORE source=benchmark set=smaller-model prompt=0 fresh_matches=111 fresh=158 matches=456 positions=512
+SCORE source=benchmark set=smaller-model prompt=1 fresh_matches=258 fresh=290 matches=480 positions=512
+SCORE source=benchmark set=smaller-model prompt=2 fresh_matches=148 fresh=208 matches=450 positions=512
+SCORE source=benchmark set=smaller-model prompt=3 fresh_matches=14 fresh=22 matches=501 positions=512
+SCORE source=benchmark set=smaller-model prompt=4 fresh_matches=149 fresh=224 matches=429 positions=512
+SCORE source=benchmark set=smaller-model prompt=5 fresh_matches=255 fresh=414 matches=348 positions=512
+SCORE source=benchmark set=smaller-model prompt=6 fresh_matches=32 fresh=50 matches=492 positions=512
+SCORE source=benchmark set=smaller-model prompt=7 fresh_matches=318 fresh=475 matches=354 positions=512
+SCORE source=benchmark set=smaller-model prompt=8 fresh_matches=137 fresh=209 matches=431 positions=512
+SCORE source=benchmark set=smaller-model prompt=9 fresh_matches=166 fresh=216 matches=452 positions=512
+SCORE source=benchmark set=smaller-model prompt=10 fresh_matches=340 fresh=492 matches=355 positions=512
+SCORE source=benchmark set=smaller-model prompt=11 fresh_matches=110 fresh=153 matches=459 positions=512
+SCORE source=benchmark set=smaller-model prompt=12 fresh_matches=68 fresh=90 matches=483 positions=512
+SCORE source=benchmark set=smaller-model prompt=13 fresh_matches=365 fresh=389 matches=486 positions=512
+SCORE source=benchmark set=smaller-model prompt=14 fresh_matches=184 fresh=286 matches=404 positions=512
+SCORE source=run set=zkvm-inference prompt=0 fresh_matches=337 fresh=345 matches=504 positions=512
+SCORE source=run set=zkvm-inference prompt=1 fresh_matches=242 fresh=251 matches=502 positions=512
+SCORE source=run set=zkvm-inference prompt=2 fresh_matches=317 fresh=326 matches=503 positions=512
+SCORE source=run set=zkvm-inference prompt=3 fresh_matches=140 fresh=140 matches=512 positions=512
+SCORE source=run set=zkvm-inference prompt=4 fresh_matches=395 fresh=409 matches=497 positions=512
+SCORE source=run set=zkvm-inference prompt=5 fresh_matches=507 fresh=509 matches=510 positions=512
+SCORE source=run set=zkvm-inference prompt=6 fresh_matches=182 fresh=187 matches=507 positions=512
+SCORE source=run set=zkvm-inference prompt=7 fresh_matches=390 fresh=401 matches=501 positions=512
+SCORE source=run set=zkvm-inference prompt=8 fresh_matches=417 fresh=423 matches=505 positions=512
+SCORE source=run set=zkvm-inference prompt=9 fresh_matches=476 fresh=508 matches=480 positions=512
+SCORE source=run set=zkvm-inference prompt=10 fresh_matches=375 fresh=386 matches=501 positions=512
+SCORE source=run set=zkvm-inference prompt=11 fresh_matches=258 fresh=267 matches=503 positions=512
+SCORE source=run set=zkvm-inference prompt=12 fresh_matches=305 fresh=313 matches=504 positions=512
+SCORE source=run set=zkvm-inference prompt=13 fresh_matches=275 fresh=279 matches=508 positions=512
+SCORE source=run set=zkvm-inference prompt=14 fresh_matches=438 fresh=449 matches=501 positions=512
+```
+
+`python3 -I model/m44_instruct.py` derives from these lines:
+
+```
+The benchmark's top-token check of the Instruct model's integer replies (STANDARD.md 7.3, 7.4, 8.4; counts measured, every figure derived here):
+  the row: 5,054 of 5,193 fresh positions = 97.323 %, interval 96.42 to 98.12 (seeded by the id 'zkvm-inference'); every position 98.151 %; loop share 32.4 %
+  per reply: 97.7, 96.4, 97.2, 100.0, 96.6, 99.6, 97.3, 97.3, 98.6, 93.7, 97.2, 96.6, 97.4, 98.6, 97.6
+  with the benchmark's own top tokens for the controls (its stored scores, asserted):
+    reference              100.000 %  (mean per reply 100.000 %)
+    reference-2            100.000 %  (mean per reply 100.000 %)
+    q8_0                    98.224 %  (mean per reply 98.372 %)
+    q4_k_m                  87.111 %  (mean per reply 87.087 %)
+    q3_k_s                  74.187 %  (mean per reply 74.993 %)
+    q2_k                    60.295 %  (mean per reply 60.660 %)
+    drop-every-4th-block    37.047 %  (mean per reply 34.852 %)
+    smaller-model           72.225 %  (mean per reply 71.346 %)
+    the bar: q3_k_s, 74.187 %; the row above it p = 0.000031, the bar above the row p = 1.000000
+    T_green = 99.186 %: the row shown above it p = 1.000000
+    T_upper = 92.730 %: the row shown above it p = 0.000031
+    grade (section 8.4): Mostly met
+```
 
 ## 6. The census of Llama 3.1 8B's statement, and the bound's terms
 
@@ -142,8 +312,42 @@ RESULT census description=descriptions/llama-3.1-8b-instruct.txt T=1024 log_r=9 
 
 ## 7. What this record does not show
 
-- No proof of the Instruct model was made: its proofs are the rehearsal's. Llama 3.1 8B's sessions on one H200 are
-  milestone M43's (`M43-h200.md`), with the base model's weights; the two models have one statement and differ in
-  their weights, which `R` names.
-- No fidelity figure of the Instruct model (section 5).
-- The time of `R` on the benchmark's machine is projected, not measured.
+- The ten replies of section 5 written on the laptop were not proved; the Instruct model's proofs are the
+  rehearsal's five (section 8). Llama 3.1 8B's sessions on one H200 with the base model's weights are milestone M43's
+  (`M43-h200.md`); the two models have one statement and differ in their weights, which `R` names.
+- The time of `R` on the benchmark's machine is projected; the rehearsal measured it on a rented machine with 16 CPUs
+  (section 8), fewer than the benchmark's 23.
+- The rehearsal's figures are one session's; the benchmark's own runs decide the figures it states.
+
+## 8. The adapter's rehearsal on one H200
+
+On 21 Dec 2026 the inference-proofs benchmark's adapter for this project (`systems/zkvm-inference-8b`, in a fork of the
+benchmark at commit `77c9a12659a50ee753a876d48c0f3d21f2069b97`, pinned to this repository's commit `7f02672`) ran once
+the way the benchmark's hosted run starts it, on a rented machine: one NVIDIA H200, 16 CPUs, Ubuntu 24.04
+with CUDA 13.0. The benchmark's standard asks 23 CPUs and 200 GiB of memory, so its harness marked the run
+non-conforming on those two counts. Measured, from the run's own lines:
+
+| Step | Result |
+|---|---|
+| The image | built by the benchmark's `images.yml` command in 19 min; runs as user 10001; names the adapter's commit and this repository's pin |
+| The model | the benchmark's pinned copy, 15 GB, downloaded without a token in 96 s |
+| The integer weights file | converted on the machine in 908 s: `160e55c9...a5d5`, the laptop's (section 2), byte for byte |
+| `commit` | 1,228.2 s: the conversion 585.1 s and `R` 643.1 s; `R` `611d9569...0541`, the laptop's (section 3) |
+| The perturbed weights | their commitment made in 1,260 s, outside every figure of the benchmark |
+| The session of five | the benchmark's job ended with exit 0 in 5,025 s; the prove call 2,396.0 s, of which the five replies' writing on the CPUs 1,098.0 s; the proofs released 1,554.7, 1,805.1, 2,054.9, 2,304.6 and 2,395.7 s after the call's start |
+| The proofs | 1,276,797 bytes each; the card's memory at most 120,393 MiB, its use 47 % on average |
+| Verification through the adapter | 5 of 5 verified, 0.054 s each, on the machine's CPUs |
+| Three changed cases | each refused: a reply's token at position 200 changed; a prompt's token at position 100 changed; the perturbed weights' root given for `R` |
+
+The benchmark's figures of this one session, by its harness's formulas at its commit cited above (derived), over its
+serving time of a reply on an H200, 512 / 11,876 = 0.043112 GPU-seconds (asserted):
+- a reply's proving time, from the prove call's start to the last proof's release less the replies' writing, over
+  five: 259.5 s, 6,020 times serving. It holds
+  the session's set-up and the loading of the weights, which milestone M43's 250.0 s a reply of the base model marks
+  apart;
+- with the replies' writing, the same span over five: 479.1 s a reply, 11,114 times;
+- the one-time part, from the commitment's start to the prove call's start: 1,254.7 s; the one-time mark, the replies
+  after which it is at most a twentieth of the whole: 50.
+
+These are the rehearsal's figures, on a machine with fewer CPUs than the benchmark's; the benchmark's own runs decide
+the figures it states.
