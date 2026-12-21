@@ -91,7 +91,7 @@ class Instruct(unittest.TestCase):
         sets = {"zkvm-inference": row, "reference-2": [100] * 15, "q8_0": [98] * 15, "q4_k_m": [87] * 15,
                 "q3_k_s": bar, "q2_k": [60] * 15}
         for s, rows in sets.items():
-            src = "laptop" if s == "zkvm-inference" else "benchmark"
+            src = "run" if s == "zkvm-inference" else "benchmark"
             for i, k in enumerate(rows):
                 lines.append(f"SCORE source={src} set={s} prompt={i} fresh_matches={k} fresh=100 matches={k + 300} "
                              f"positions=512\n")

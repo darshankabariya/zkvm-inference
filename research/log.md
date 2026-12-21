@@ -4833,3 +4833,23 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   `INTEGRATION.md`, `SECURITY.md`, `descriptions/README.md`, `CHANGELOG.md`. Llama 3.1 8B Instruct is Meta's model,
   released under Meta's Llama 3.1 Community License Agreement; whoever runs `scripts/m30-setup.sh` is bound by it. No
   security claim.
+
+## 21 Dec 2026: milestone M44, the benchmark's fidelity check and the adapter's rehearsal on one H200
+
+- **Why**: M44's section 5 was left to the rehearsal of the inference-proofs benchmark's adapter, where the
+  benchmark's own reference image gives the reference's top tokens.
+- **Rehearsal** (measured, section 8): the adapter at the fork's commit `77c9a126`, pinned to `7f02672`, on one rented
+  H200 with 16 CPUs: the image built by the benchmark's command, the pinned model downloaded without a token, `commit`
+  1,228.2 s with `R` 643.1 s (the laptop's root), a session of five with exit 0, five proofs of 1,276,797 bytes, each
+  verified through the adapter in 0.054 s, and the three changed cases refused. By the benchmark's formulas (derived):
+  259.5 s a reply with the set-up held in, 6,020 times serving; 479.1 s with the replies' writing.
+- **Fidelity** (section 5): fifteen replies, the session's five and ten written on the laptop one at a time (318 to
+  319 s each; the first prompt's, written again, is the first proof's, all 512 tokens); the benchmark's reference image
+  gave the top tokens on the rehearsal's machine; 135 lines `SCORE`. `model/m44_instruct.py`: 97.323 % [96.42, 98.12],
+  loop share 32.4 %; above the bar Q3_K_S (p = 0.000031) and T_upper, not T_green: "Mostly met" (derived). Its row's
+  lines are now `source=run`, not `laptop`.
+- **README**: Llama 3.1 8B's row (M43: 250.0 s a reply, 5,798x, 98.02 %), a bullet on the Instruct model, and the
+  terms; `model/public.py` gains `m43_lines` and `--check` holds.
+- **Release**: `release/v0.3.0/NOTES.md`, no asset. Llama 3.1 8B Instruct is Meta's model, released under Meta's
+  Llama 3.1 Community License Agreement; whoever runs `scripts/m30-setup.sh` is bound by it. No security claim.
+

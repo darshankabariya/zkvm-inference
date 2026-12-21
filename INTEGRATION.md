@@ -212,7 +212,9 @@ crates/tensor-model-verifier/target/release/tensor-model-verify --proof proofs/0
 - **The settings** are those of Llama 3.1 8B's sessions on one H200 in milestone M43
   ([`research/runs/M43-h200.md`](research/runs/M43-h200.md)): 21 of the 32 blocks held, so that the engine and SP1's
   server fit the card. There a reply of a session of five took 250.0 s with the set-up marked (the base model's
-  weights; derived from the measured session). The Instruct model's time is to be measured in the rehearsal.
+  weights; derived from the measured session). In the adapter's rehearsal on one rented H200 with 16 CPUs, the
+  Instruct model's session of five gave 259.5 s a reply with the set-up held in, by the benchmark's formulas
+  (derived; one session; [`research/runs/M44-instruct-8b.md`](research/runs/M44-instruct-8b.md), section 8).
 
 ## The first design, of the release `v0.1.0`
 

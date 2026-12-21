@@ -32,8 +32,9 @@ What it derives:
   sign-flip tests, exact for 15 prompts, of the row over the bar and of the bar over the row, the thresholds T_green
   and T_upper and the tests over them, and the grade of section 8.4; once with the benchmark's own top tokens for the
   controls (its stored scores, asserted) and once with the run's own for the controls it scored. The arithmetic is
-  this repository's own, written from the standard's text. The record holds no lines SCORE yet (its section 5: the
-  check moved to the rented machine of the adapter's rehearsal); with none, this part prints nothing.
+  this repository's own, written from the standard's text. The record's section 5 holds the lines SCORE: the
+  row's from the run on the rented machine of the adapter's rehearsal (source run), the controls' from the benchmark's
+  stored scores (source benchmark); with none, this part prints nothing.
 
 No security claim is made here. Llama 3.1 8B Instruct, Llama 3.1 8B and Llama 3.2 1B are Meta's models, released under
 Meta's Llama 3.1 and Llama 3.2 Community License Agreements; whoever runs scripts/m30-setup.sh is bound by them.
@@ -72,7 +73,7 @@ RE_ROOT = re.compile(r"^RESULT model_root R=([0-9a-f]{64}) sha256=([0-9a-f]{64})
                      r"columns=(\d+) streamed=(\S+) commit_s=([\d.]+) peak_rss_MB=([\d.]+) .*description_sha256=([0-9a-f]{64})")
 RE_SHA = re.compile(r"^([0-9a-f]{64})  (\S+)$")
 RE_WITNESS = re.compile(r"^RESULT model_witness_alone T=(\d+) threads=(\d+) seconds=([\d.]+) peak_rss_MB=([\d.]+)$")
-RE_SCORE = re.compile(r"^SCORE source=(benchmark|laptop) set=(\S+) prompt=(\d+) fresh_matches=(\d+) fresh=(\d+) "
+RE_SCORE = re.compile(r"^SCORE source=(benchmark|run) set=(\S+) prompt=(\d+) fresh_matches=(\d+) fresh=(\d+) "
                       r"matches=(\d+) positions=(\d+)$")
 RE_DIFFER = re.compile(r"^DIFFER set=(\S+) positions=(\d+) of=(\d+)$")
 
@@ -296,10 +297,10 @@ def fidelity(path):
     found, differ = scores_of(path)
     if not found:
         return False
-    row = found.get(("laptop", ROW))
+    row = found.get(("run", ROW))
     if row is None or any(r[3] != 512 for r in row):
-        fail(f"no counts of the row's {PROMPTS} replies of 512 tokens on the laptop")
-    print("The benchmark's top-token check of the Instruct model's integer replies, on the laptop (STANDARD.md 7.3, 7.4, "
+        fail(f"no counts of the row's {PROMPTS} replies of 512 tokens from the run")
+    print("The benchmark's top-token check of the Instruct model's integer replies (STANDARD.md 7.3, 7.4, "
           "8.4; counts measured, every figure derived here):")
     lo, hi = interval(ROW, row)
     loops = sum(r[3] - r[1] for r in row) / sum(r[3] for r in row) * 100
@@ -308,7 +309,7 @@ def fidelity(path):
           f"{sum(r[2] for r in row) / sum(r[3] for r in row) * 100:.3f} %; loop share {loops:.1f} %")
     print("  per reply: " + ", ".join(f"{float(agreement(r)) * 100:.1f}" for r in row))
     for source, label in (("benchmark", "the benchmark's own top tokens for the controls (its stored scores, asserted)"),
-                          ("laptop", "the run's own top tokens for the controls it scored")):
+                          ("run", "the run's own top tokens for the controls it scored")):
         controls = {s: rows for (src, s), rows in found.items() if src == source and s != ROW}
         if not any(s in controls for s in DAMAGED):
             continue
@@ -323,7 +324,7 @@ def fidelity(path):
             print(f"    {name} = {value:.3f} %: the row shown above it p = {p:.6f}")
         print(f"    grade (section 8.4): {state}")
     if differ:
-        print("  the laptop's top token against the benchmark's stored one, on the controls' replies (measured):")
+        print("  the run's top token against the benchmark's stored one, on the controls' replies (measured):")
         for s, (d, n) in differ.items():
             print(f"    {s:22s} {d:5d} of {n:,d} positions differ, {d / n * 100:.3f} %")
     return True
