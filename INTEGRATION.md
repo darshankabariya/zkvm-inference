@@ -183,6 +183,37 @@ release's draft named M27's proof, which verifies at commit `a7ec9be`, whose ver
 - No price is given ([`plan/DECISIONS.md`](plan/DECISIONS.md), D-014). The proof and the request are those of the
   release `v0.2.0`.
 
+**Llama 3.1 8B Instruct, the model of the benchmark's rung of Llama 3.1 8B** (milestone M44, 21 Dec 2026;
+[`research/runs/M44-instruct-8b.md`](research/runs/M44-instruct-8b.md)). From the pinned download to a proof, with
+`crates/tensor-host` built as above, with the features `card,cuda` for the session:
+
+```
+scripts/m30-setup.sh 8b-instruct     # the copy the benchmark pins, no token: each of its ten files held to the benchmark's size and SHA-256
+export DESCRIPTION=descriptions/llama-3.1-8b-instruct.txt
+tensor model-root out/llama3-8b-instruct-int.bin                          # R, once; saved beside the file
+tensor model-request out/llama3-8b-instruct-int.bin PROMPTS ID 512 512 > request-0.txt     # one greedy reply, on one core
+CARD_TREES=card CARD_WITNESS=card CARD_MEMORY=21 CARD_SP1=overlap \
+  tensor card-session out/llama3-8b-instruct-int.bin 28 proofs cuda request-0.txt request-1.txt request-2.txt request-3.txt request-4.txt
+crates/tensor-model-verifier/target/release/tensor-model-verify --proof proofs/0.sp1 --request request-0.txt \
+  --root 611d95693ec5e70dbedb350c0b929115963998395507c500ca76b16b27ac0541 --description descriptions/llama-3.1-8b-instruct.txt
+```
+
+- **The file and its root.** `out/llama3-8b-instruct-int.bin`, 8,038,383,436 bytes, SHA-256
+  `160e55c916cf2321b0b3beeeca144e6012083dbe664c653488ea4bca12bfa5d5`; its `R` is
+  `611d95693ec5e70dbedb350c0b929115963998395507c500ca76b16b27ac0541` (measured on the laptop; two conversions gave
+  the same bytes, and the same build gave GPT-2 124M's and Llama 3.2 1B's `R` as an H200 machine had: the record).
+  Publish both.
+- **The description.** `descriptions/llama-3.1-8b-instruct.txt` has Llama 3.1 8B's fields but the model's name: the
+  two models have one statement, and differ in their weights, which `R` names. A verifier of the Instruct model's
+  proofs compares the SHA-256 of this file, `afb0b9454c7316e460bcf6fd5a70f5602abb7badd4462a9380f00100feda986d`.
+- **PROMPTS** is a file of token ids in the form of `tests/prompts/llama3.prompts.tokens.txt`, a line `ID ids` a
+  sequence; `model-request` takes the first 512 ids of the sequence `ID` as the prompt. Write the five replies at
+  once, one process each ("Writing the replies", above).
+- **The settings** are those of Llama 3.1 8B's sessions on one H200 in milestone M43
+  ([`research/runs/M43-h200.md`](research/runs/M43-h200.md)): 21 of the 32 blocks held, so that the engine and SP1's
+  server fit the card. There a reply of a session of five took 250.0 s with the set-up marked (the base model's
+  weights; derived from the measured session). The Instruct model's time is to be measured in the rehearsal.
+
 ## The first design, of the release `v0.1.0`
 
 The first design proves the model as a guest program of SP1 that computes everything but the matrix products and
@@ -403,11 +434,9 @@ A real service would still need:
 
 - sampling with a temperature (only greedy replies are proved);
 - a decision on which requests go into one proof: batches are built (above), a policy for forming them is not;
-- larger models (GPT-2 124M, Gemma 3 270M and, with build B, Llama 3.2 1B were run; of Llama 3.1 8B only a request
-  of 16 + 16 tokens, proved on a rented machine's CPUs, its tamper cases refused on the laptop,
-  `research/runs/M31-llama3-8b.md`, and its full
-  request is not proved, [`plan/ROADMAP.md`](plan/ROADMAP.md), "Now"; its cost with the first design is projected
-  in `docs/02-designs.md`);
+- larger models (GPT-2 124M, Gemma 3 270M and, with build B, Llama 3.2 1B and Llama 3.1 8B were run; Llama 3.1 8B's
+  full requests in sessions of five on one H200, [`research/runs/M43-h200.md`](research/runs/M43-h200.md); its cost
+  with the first design is projected in `docs/02-designs.md`);
 - zero knowledge, if the weights must stay hidden from whoever holds the proof;
 - a written, reviewed soundness argument: build B states one conjectured bound (D-026,
   [`SECURITY.md`](SECURITY.md)), and the first design's check has a sketch (`SPEC-0002`, section 9);
@@ -426,9 +455,10 @@ This is a reading of texts, not legal advice.
   or offer the model as a service, the conditions of section 3.1 of the terms apply to you: the use
   restrictions passed on with notice, a copy of the terms, a notice that the files were modified, and the
   "Notice" file. What the terms say, with short quotations: `research/evidence/gemma3-findings.md`, section G6.
-- **Llama 3.2 1B** and **Llama 3.1 8B** are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community
-  License Agreements, each with Meta's acceptable use policy. `scripts/m30-setup.sh` downloads them from Meta's
-  repositories, and whoever runs that script is bound by those terms. The integer weights file is a modification of
-  the model's weights; this repository distributes neither.
+- **Llama 3.2 1B**, **Llama 3.1 8B** and **Llama 3.1 8B Instruct** are Meta's models, released under Meta's Llama 3.2
+  and Llama 3.1 Community License Agreements, each with Meta's acceptable use policy. `scripts/m30-setup.sh` downloads
+  the first two from Meta's repositories and Llama 3.1 8B Instruct from the copy that the inference-proofs benchmark
+  pins, each file held to the benchmark's size and SHA-256, and whoever runs that script is bound by those terms. The
+  integer weights file is a modification of the model's weights; this repository distributes neither.
 
 Naming a model here says which model was run; it suggests no endorsement by its maker.

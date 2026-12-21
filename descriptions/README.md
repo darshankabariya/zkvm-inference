@@ -20,6 +20,7 @@ its `R`, which the claim carries, and its description, whose SHA-256 is the thir
 | `gemma-3-270m.txt` | Gemma 3 270M | `google/gemma-3-270m`, `9b0cfec` | 987 | `fee30044…80c7` | none since milestone M29: this build proves it, by the template of the rotated decoders |
 | `llama-3.2-1b.txt` | Llama 3.2 1B | `meta-llama/Llama-3.2-1B`, `4e20de3` | 932 | `4bbb8c64…9866` | none since milestone M30: the template of the rotated decoders, in Llama 3's form |
 | `llama-3.1-8b.txt` | Llama 3.1 8B | `meta-llama/Llama-3.1-8B`, `d04e592` | 935 | `236127e3…cf6d` | none since milestone M30: the template of the rotated decoders, in Llama 3's form |
+| `llama-3.1-8b-instruct.txt` | Llama 3.1 8B Instruct | `unsloth/Llama-3.1-8B-Instruct`, `4699cc7` | 950 | `afb0b945…986d` | none since milestone M30: the template of the rotated decoders, in Llama 3's form |
 
 Each file's comments give the full commit of its source; `shasum -a 256 descriptions/*.txt` gives the full SHA-256.
 A description chooses its template by its semantics (`crates/tensor/model/src/desc.rs`, `Desc::template`): GPT-2's
@@ -29,11 +30,14 @@ refuses a description whose semantics it does not have, and one that names an op
 what it misses (`Desc::missing`). Llama 3.2 1B is proved on the laptop (milestone M30); Llama 3.1 8B's form, whose
 embedding is untied, on synthetic models (M30), and the model's request of 16 + 16 tokens on a rented machine's
 CPUs, its tamper cases on the laptop (milestone M31). The two Llama
-descriptions were made again in milestone M30, with their semantics, from the same configuration files. The
+descriptions were made again in milestone M30, with their semantics, from the same configuration files. Llama 3.1
+8B Instruct's (milestone M44) was made from the configuration file of the copy that the inference-proofs benchmark
+pins for its rung of Llama 3.1 8B (`scripts/m30-setup.sh 8b-instruct`): its fields are Llama 3.1 8B's but the
+model's name, so the two have one shape and differ in their weights, which `R` names. The
 descriptions were made from the configuration files alone, never from weights. Gemma 3 270M is Google's model,
 released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); whoever runs `scripts/m10-setup.sh` is
-bound by them. Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1
-Community License Agreements; whoever runs `scripts/m30-setup.sh` is bound by them. These files hold no weights and
+bound by them. Llama 3.2 1B, Llama 3.1 8B and Llama 3.1 8B Instruct are Meta's models, released under Meta's Llama
+3.2 and Llama 3.1 Community License Agreements; whoever runs `scripts/m30-setup.sh` is bound by them. These files hold no weights and
 no text of the models.
 
 ## Format 1

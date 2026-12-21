@@ -4808,3 +4808,28 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   for its reason (24 tests); `scripts/test-all.sh`'s first step runs the script. Llama 3.1 8B is Meta's model,
   released under Meta's Llama 3.1 Community License Agreement; whoever runs `scripts/m30-setup.sh` is bound by it. No
   security claim.
+
+## 21 Dec 2026: milestone M44, Llama 3.1 8B Instruct made ready for the benchmark's 8B rung, on the laptop
+
+- **Why**: the inference-proofs benchmark's rung of Llama 3.1 8B (workload `l1-l31-8b-p512-o512`, at its commit
+  `195e539`) serves Llama 3.1 8B Instruct, not the base model of M31 to M43; the adapter (a later piece) needs the
+  model's file, `R` and description fixed first.
+- **Download**: `scripts/m30-setup.sh 8b-instruct`, the exception of `CLAUDE.md` approved on 21 Dec 2026: the ten
+  files of the copy the benchmark pins, each held to its size and SHA-256, 1,339 s, no token (measured). The four
+  weight files and the index are Meta's bytes (Hugging Face's listing, 20 Dec 2026); the configuration and tokenizer
+  files are the copy's own, and the converter reads none of the fields where they differ.
+- **Conversion and R** (measured): converted twice, the same bytes, 8,038,383,436 bytes, SHA-256 `160e55c9...a5d5`;
+  `R` `611d9569...0541` in 627.261 s, 8,154 MB at peak. GPT-2 124M's and Llama 3.2 1B's `R` on the laptop are those of
+  M32's H200 machine; their ratios give 669 to 728 s on the benchmark's machine (projected, `model/m44_instruct.py`).
+  The witness of a request of 16 + 16 tokens holds (51.2 s).
+- **Bound** (derived, `model/m44_bound.py`): the census of the terms note's program, run on the 8B's description,
+  gives D-026's expression, Q x 2^-100.25 + Q^2 x 2^-247.9 + e_SP1, no term under 100 bits; `SECURITY.md` states it,
+  conjectured. The same program gives the note's 63 lines of section 12 for the three other models.
+- **Not done here**: the benchmark's top-token fidelity check. Ten integer replies of 512 tokens at once did not
+  finish on the laptop: with its memory shared, the 8 GB weights file was read again from the disk for each token.
+  The check moves to the adapter's rehearsal on a rented machine, with the benchmark's own reference image.
+- **Files**: `scripts/m30-setup.sh`, `descriptions/llama-3.1-8b-instruct.txt`, `model/m44_instruct.py`,
+  `model/m44_bound.py`, `tests/stage4/test_m44.py`, `research/runs/M44-instruct-8b.md`; `CLAUDE.md`, `BUILDING.md`,
+  `INTEGRATION.md`, `SECURITY.md`, `descriptions/README.md`, `CHANGELOG.md`. Llama 3.1 8B Instruct is Meta's model,
+  released under Meta's Llama 3.1 Community License Agreement; whoever runs `scripts/m30-setup.sh` is bound by it. No
+  security claim.

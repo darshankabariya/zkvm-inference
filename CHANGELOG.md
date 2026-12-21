@@ -5,6 +5,19 @@ all, milestone by milestone.
 
 ## Not released
 
+- **Llama 3.1 8B Instruct, the model of the inference-proofs benchmark's 8B rung** (milestone M44, 21 Dec 2026;
+  `research/runs/M44-instruct-8b.md`). `scripts/m30-setup.sh 8b-instruct` downloads, without a token, the copy that
+  the benchmark pins (`unsloth/Llama-3.1-8B-Instruct` at `4699cc75`), holds each of its ten files to the size and
+  SHA-256 of the benchmark's workload `l1-l31-8b-p512-o512`, and converts it: its four weight files and their index are
+  Meta's bytes. The integer weights file is 8,038,383,436 bytes, SHA-256 `160e55c9...a5d5`, and its `R`
+  `611d9569...0541`, made in 627.3 s on the laptop (measured); on the benchmark's machine 669 to 728 s (projected,
+  `model/m44_instruct.py`). A new description, `descriptions/llama-3.1-8b-instruct.txt`, has Llama 3.1 8B's fields
+  but the model's name; the witness of a request of 16 + 16 tokens holds. The conjectured bound of D-026 for Llama
+  3.1 8B and its Instruct model and the program recorded since M37: Q x 2^-100.25 + Q^2 x 2^-247.9 + e_SP1, no term
+  under 100 bits (derived, `model/m44_bound.py`; `SECURITY.md`). `INTEGRATION.md` gives the commands from the
+  download to a proof. The benchmark's top-token fidelity check of the Instruct model is left to the adapter's
+  rehearsal on a rented machine. Llama 3.1 8B Instruct is Meta's model, released under Meta's Llama 3.1 Community
+  License Agreement; whoever runs `scripts/m30-setup.sh` is bound by it. The guest program is M37's, unchanged.
 - **R's copy once a session, and SP1 beside the next tensor proof** (milestone M43, 20 Dec 2026, the laptop's part;
   `research/runs/M43-h200.md`). With the cells held by form (`CARD_MEMORY=all` or N), `tensor card-session` makes `R`'s
   copy on the card and its side table once, at the first request's first use of `R`, and hands them from each request's
