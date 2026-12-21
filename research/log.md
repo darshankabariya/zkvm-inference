@@ -4845,7 +4845,7 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   259.5 s a reply with the set-up held in, 6,020 times serving; 479.1 s with the replies' writing.
 - **Fidelity** (section 5): fifteen replies, the session's five and ten written on the laptop one at a time (318 to
   319 s each; the first prompt's, written again, is the first proof's, all 512 tokens); the benchmark's reference image
-  gave the top tokens on the rehearsal's machine; 135 lines `SCORE`. `model/m44_instruct.py`: 97.323 % [96.42, 98.12],
+  gave the top tokens on a second rented H200; 135 lines `SCORE`. `model/m44_instruct.py`: 97.323 % [96.42, 98.12],
   loop share 32.4 %; above the bar Q3_K_S (p = 0.000031) and T_upper, not T_green: "Mostly met" (derived). Its row's
   lines are now `source=run`, not `laptop`.
 - **README**: Llama 3.1 8B's row (M43: 250.0 s a reply, 5,798x, 98.02 %), a bullet on the Instruct model, and the
